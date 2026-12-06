@@ -1,0 +1,23 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "betterwyo/find-my-legislator",
+	"version": "1.2.0",
+	"title": "Find My Legislator",
+	"category": "widgets",
+	"icon": "groups",
+	"description": "Visitors type their address to see their Wyoming House and Senate legislators.",
+	"keywords": [ "legislator", "representative", "senator", "district", "wyoming", "address" ],
+	"textdomain": "find-my-legislator",
+	"attributes": {
+		"title": { "type": "string", "default": "" },
+		"intro": { "type": "string", "default": "" },
+		"locate": { "type": "boolean", "default": false }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": { "margin": true }
+	},
+	"editorScript": "file:./block.js"
+}

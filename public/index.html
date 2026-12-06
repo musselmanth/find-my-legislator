@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Find My Wyoming Legislator</title>
+  <meta name="description" content="An address lookup for Wyoming House and Senate legislators that can be added to any website.">
+  <style>
+    :root { --ink: #1d2430; --muted: #5b6573; --line: #dde2e8; --soft: #f5f7f9; --accent: #1f4e79; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); line-height: 1.55; background: #fff; }
+    main { max-width: 820px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+    h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .4rem; }
+    h2 { font-size: 1.3rem; margin: 2.75rem 0 .6rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+    h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
+    p { margin: 0 0 .9rem; }
+    .lede { font-size: 1.1rem; color: var(--muted); margin-bottom: 1.75rem; }
+    .demo-note { font-size: .9rem; color: var(--muted); margin-top: .6rem; }
+    .access { margin: 2rem 0 0; padding: 1.1rem 1.25rem; border: 1px solid #c9d8e8; border-left: 5px solid var(--accent); border-radius: 8px; background: #f2f7fc; }
+    .access h2 { margin: 0 0 .4rem; padding: 0; border: 0; font-size: 1.15rem; }
+    .access p:last-child { margin: 0; }
+    a { color: var(--accent); font-weight: 600; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
+    code { background: var(--soft); padding: .1em .35em; border-radius: 4px; }
+    pre { background: var(--soft); border: 1px solid var(--line); padding: .85em 1em; border-radius: 6px; overflow-x: auto; margin: 0 0 1rem; }
+    pre code { background: none; padding: 0; }
+    ol, ul { padding-left: 1.3rem; margin: 0 0 1rem; }
+    li { margin: .25rem 0; }
+    table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; font-size: .93rem; }
+    th, td { text-align: left; vertical-align: top; padding: .55rem .6rem; border-bottom: 1px solid var(--line); }
+    th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    td code { white-space: nowrap; }
+    .table-wrap { overflow-x: auto; }
+    footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Find My Wyoming Legislator</h1>
+  <p class="lede">A lookup you can add to any web page. Visitors enter their home address and see their Wyoming House and Senate legislators, with photos and links to their official profiles.</p>
+
+  <div data-find-my-legislator data-locate="on"></div>
+  <p class="demo-note">The "Use my current location" option is turned on in this demo. It's off unless you turn it on.</p>
+
+  <section class="access">
+    <h2>Request access</h2>
+    <p>The lookup only works on websites that have been approved to use it. To add it to your site, or to get the WordPress plugin, email <a href="mailto:tmusselman@gmail.com?subject=Find%20My%20Legislator%20access">tmusselman@gmail.com</a> with your website's address.</p>
+  </section>
+
+  <h2>Adding it to a page</h2>
+
+  <h3>WordPress, with the plugin</h3>
+  <p>Once the Find My Legislator plugin is installed and activated:</p>
+  <ul>
+    <li><strong>Beaver Builder:</strong> drag an <strong>HTML</strong> module onto the page and type <code>[find_my_legislator]</code> in it. The lookup may look blank inside the Beaver Builder editor; it appears on the published page.</li>
+    <li><strong>Classic Editor:</strong> type <code>[find_my_legislator]</code> on its own line.</li>
+    <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
+  </ul>
+
+  <h3>Any other website</h3>
+  <p>Paste this where you want the lookup to appear:</p>
+  <pre><code id="snippet"></code></pre>
+
+  <h2>Customizing it</h2>
+  <p>The lookup works as-is. Its button automatically copies the style of the buttons already on your site. To change something, add settings to the shortcode, or to the script tag with <code>data-</code> in front:</p>
+
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>WordPress shortcode</th><th>Script tag</th><th>What it does</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>title="Who represents you?"</code></td><td><code>data-title="…"</code></td><td>Replaces the heading. An empty value (<code>title=""</code>) hides it.</td></tr>
+      <tr><td><code>intro="Type your address below."</code></td><td><code>data-intro="…"</code></td><td>Replaces the sentence under the heading.</td></tr>
+      <tr><td><code>locate="on"</code></td><td><code>data-locate="on"</code></td><td>Adds a "Use my current location" link, so visitors can look up their legislators from their device's location. Off by default.</td></tr>
+      <tr><td><code>accent="#262262"</code></td><td><code>data-accent="#262262"</code></td><td>Sets the link color. Also sets the button color on pages with no other buttons.</td></tr>
+      <tr><td><code>match-site="off"</code></td><td><code>data-match-site="off"</code></td><td>Stops the button from copying your site's button style.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>For example:</p>
+  <pre><code>[find_my_legislator title="Who represents you?" locate="on"]</code></pre>
+  <pre><code id="snippet-custom"></code></pre>
+  <p>Use straight quotation marks (<code>"</code>), not curly ones (<code>“ ”</code>). In the WordPress block editor, the heading, intro and location settings are switches in the block's side panel instead.</p>
+
+  <h3>More than one on a page</h3>
+  <p>Put a placeholder wherever you want a lookup, each with its own settings, and load the script once:</p>
+  <pre><code id="snippet-multi"></code></pre>
+
+  <h3>Size and spacing</h3>
+  <p>The lookup fills the width of whatever it's placed in and adds no space around itself, so your page layout controls spacing. In Beaver Builder, adjust the module's <strong>Margins</strong> on its <strong>Advanced</strong> tab.</p>
+
+  <footer>
+    <p>Legislator names, photos and profile links come from the Wyoming Legislature (<a href="https://www.wyoleg.gov">wyoleg.gov</a>) and update daily, including when a new legislature takes office. District boundaries are the official US Census Bureau maps. Typed addresses are sent to Google to find their location. This tool doesn't save addresses or device locations.</p>
+    <p id="roster"></p>
+  </footer>
+</main>
+
+<script>
+  (function () {
+    var src = location.origin + '/widget.js';
+    document.getElementById('snippet').textContent = '<script src="' + src + '" async><\/script>';
+    document.getElementById('snippet-custom').textContent =
+      '<script src="' + src + '" async\n  data-title="Who represents you?" data-locate="on"><\/script>';
+    document.getElementById('snippet-multi').textContent =
+      '<div data-find-my-legislator data-title="Find your legislators"></div>\n' +
+      '<div data-find-my-legislator data-locate="on"></div>\n\n' +
+      '<script src="' + src + '" async><\/script>';
+    fetch('/api/roster').then(function (r) { return r.json(); }).then(function (r) {
+      if (r && r.year) document.getElementById('roster').textContent =
+        'Showing the ' + r.year + ' Legislature. Last checked ' + new Date(r.checkedAt).toLocaleDateString() + '.';
+    }).catch(function () {});
+  })();
+</script>
+<script src="/widget.js" async></script>
+</body>
+</html>

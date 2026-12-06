@@ -1,0 +1,49 @@
+name = "find-my-legislator"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# The Worker's public address. Cloudflare creates the DNS record and HTTPS
+# certificate for it automatically (the domain must be active on Cloudflare).
+routes = [{ pattern = "find-my-legislator.tommusselman.com", custom_domain = true }]
+# Keep the *.workers.dev address working too (handy for testing).
+workers_dev = true
+
+# widget.js, the demo page and the district boundaries are served from ./public.
+# /api/* always goes to the Worker code in src/index.js.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# Check wyoleg.gov for roster changes (new members, new photos) once a day.
+# Cron times are UTC: 07:05 UTC is 12:05 a.m. in Wyoming in winter (1:05 a.m. in
+# summer), so the new legislature appears just after midnight on the day it takes office.
+[triggers]
+crons = ["5 7 * * *"]
+
+# Where the current legislator roster is saved.
+# Create it once with:  npx wrangler kv namespace create ROSTER
+# then paste the id it prints below.
+[[kv_namespaces]]
+binding = "ROSTER"
+id = "848770762e254ac38447bf9594eed54d"
+
+# Per-visitor limit on address searches, to protect the Google API quota.
+[[ratelimits]]
+name = "LOOKUP_LIMITER"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
+[vars]
+# Websites allowed to use the lookup. Just the domain, comma-separated.
+# Each domain also covers www. and any other subdomain (e.g. staging.bwar.vote).
+# To add a site: add it here, then run `npm run deploy`.
+ALLOWED_DOMAINS = "betterwyo.org, bwar.vote"
+# Leave as "auto" to show the legislature currently in office. It switches to the
+# newly elected members on the first Monday in January after an election, when
+# their terms legally begin (Jan 4, 2027). Or pin a year, e.g. "2027".
+ROSTER_YEAR = "auto"
+
+# Secrets (set with `npx wrangler secret put NAME`, never put them in this file):
+#   GOOGLE_MAPS_API_KEY  Google Geocoding API key
+#   REFRESH_TOKEN        optional; lets you force a roster refresh via POST /api/refresh

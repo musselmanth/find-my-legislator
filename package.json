@@ -1,0 +1,19 @@
+{
+  "name": "find-my-legislator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Address lookup for Wyoming House and Senate legislators, embeddable on any WordPress page.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test",
+    "build:districts": "node scripts/build-districts.mjs",
+    "package-plugin": "node scripts/package-plugin.mjs"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.3",
+    "shapefile": "^0.6.6",
+    "wrangler": "^4.0.0"
+  }
+}
