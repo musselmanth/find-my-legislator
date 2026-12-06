@@ -42,9 +42,9 @@
   <div data-find-my-legislator data-locate="on"></div>
   <p class="demo-note">The "Use my current location" option is turned on in this demo. It's off unless you turn it on.</p>
 
-  <section class="access">
+  <section class="access" id="access" hidden>
     <h2>Request access</h2>
-    <p>The lookup only works on websites that have been approved to use it. To add it to your site, or to get the WordPress plugin, email <a href="mailto:tmusselman@gmail.com?subject=Find%20My%20Legislator%20access">tmusselman@gmail.com</a> with your website's address.</p>
+    <p>The lookup only works on websites that have been approved to use it. To add it to your site, or to get the WordPress plugin, email <a id="contact"></a> with your website's address.</p>
   </section>
 
   <h2>Adding it to a page</h2>
@@ -107,6 +107,13 @@
       '<div data-find-my-legislator data-title="Find your legislators"></div>\n' +
       '<div data-find-my-legislator data-locate="on"></div>\n\n' +
       '<script src="' + src + '" async><\/script>';
+    fetch('/api/info').then(function (r) { return r.json(); }).then(function (info) {
+      if (!info || !info.contactEmail) return;
+      var a = document.getElementById('contact');
+      a.textContent = info.contactEmail;
+      a.href = 'mailto:' + info.contactEmail + '?subject=' + encodeURIComponent('Find My Legislator access');
+      document.getElementById('access').hidden = false;
+    }).catch(function () {});
     fetch('/api/roster').then(function (r) { return r.json(); }).then(function (r) {
       if (r && r.year) document.getElementById('roster').textContent =
         'Showing the ' + r.year + ' Legislature. Last checked ' + new Date(r.checkedAt).toLocaleDateString() + '.';

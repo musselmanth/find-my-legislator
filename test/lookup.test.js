@@ -14,7 +14,7 @@ const roster = {
 };
 const env = {
   GOOGLE_MAPS_API_KEY: 'test-key',
-  ALLOWED_DOMAINS: 'betterwyo.org, bwar.vote',
+  ALLOWED_DOMAINS: 'example.org, example.com',
   ROSTER: { get: async () => roster, put: async () => {} },
   ASSETS: { fetch: async () => new Response('asset') },
 };
@@ -51,9 +51,9 @@ const get = (q, headers = {}) =>
 
 test('a street address returns both legislators', async () => {
   google = geocodeResult({ lat: 41.14, lng: -104.8202 }); // State Capitol
-  const res = await get('address=200+W+24th+St+Cheyenne', { Origin: 'https://betterwyo.org' });
+  const res = await get('address=200+W+24th+St+Cheyenne', { Origin: 'https://example.org' });
   assert.equal(res.status, 200);
-  assert.equal(res.headers.get('access-control-allow-origin'), 'https://betterwyo.org');
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://example.org');
   const body = await res.json();
   assert.equal(body.approximate, false);
   assert.equal(body.house.district, 11);
@@ -121,14 +121,14 @@ test("Google's partial matches are flagged so the visitor can check them", async
 });
 
 test('allowed domains cover www and other subdomains, over https only', () => {
-  const domains = 'betterwyo.org, bwar.vote';
-  for (const o of ['https://betterwyo.org', 'https://www.betterwyo.org', 'https://bwar.vote', 'https://www.bwar.vote', 'https://staging.bwar.vote', 'http://localhost:8080']) {
+  const domains = 'example.org, example.com';
+  for (const o of ['https://example.org', 'https://www.example.org', 'https://example.com', 'https://www.example.com', 'https://staging.example.com', 'http://localhost:8080']) {
     assert.equal(isAllowedOrigin(o, domains, 'https://w.example'), true, o);
   }
-  for (const o of ['https://notbetterwyo.org', 'https://betterwyo.org.evil.com', 'http://betterwyo.org', 'https://bwar.vote.example', 'null']) {
+  for (const o of ['https://notexample.org', 'https://example.org.evil.com', 'http://example.org', 'https://example.com.example', 'null']) {
     assert.equal(isAllowedOrigin(o, domains, 'https://w.example'), false, o);
   }
   // Pasting full addresses into the list works too.
-  assert.equal(isAllowedOrigin('https://www.bwar.vote', 'https://www.bwar.vote/', 'https://w.example'), true);
+  assert.equal(isAllowedOrigin('https://www.example.com', 'https://www.example.com/', 'https://w.example'), true);
   assert.equal(isAllowedOrigin('https://anything.example', '*', 'https://w.example'), true);
 });

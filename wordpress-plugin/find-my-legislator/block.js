@@ -12,7 +12,7 @@
 	var DEFAULT_TITLE = 'Find your Wyoming legislators';
 	var DEFAULT_INTRO = 'Enter your home address to see who represents you in the Wyoming House and Senate.';
 
-	blocks.registerBlockType( 'betterwyo/find-my-legislator', {
+	blocks.registerBlockType( 'find-my-legislator/lookup', {
 		edit: function ( props ) {
 			var a = props.attributes;
 			return el(

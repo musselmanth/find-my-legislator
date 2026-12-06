@@ -2,8 +2,9 @@ name = "find-my-legislator"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# The Worker's public address. Cloudflare creates the DNS record and HTTPS
-# certificate for it automatically (the domain must be active on Cloudflare).
+# Optional custom address for the Worker. Change this to a domain on your own
+# Cloudflare account, or delete the line to use only the *.workers.dev address.
+# Cloudflare creates the DNS record and HTTPS certificate automatically.
 routes = [{ pattern = "find-my-legislator.tommusselman.com", custom_domain = true }]
 # Keep the *.workers.dev address working too (handy for testing).
 workers_dev = true
@@ -21,9 +22,8 @@ run_worker_first = ["/api/*"]
 [triggers]
 crons = ["5 7 * * *"]
 
-# Where the current legislator roster is saved.
-# Create it once with:  npx wrangler kv namespace create ROSTER
-# then paste the id it prints below.
+# Where the current legislator roster is saved. For your own deployment, create
+# one with `npx wrangler kv namespace create ROSTER` and put its id below.
 [[kv_namespaces]]
 binding = "ROSTER"
 id = "848770762e254ac38447bf9594eed54d"
@@ -35,15 +35,16 @@ namespace_id = "1001"
 simple = { limit = 20, period = 60 }
 
 [vars]
-# Websites allowed to use the lookup. Just the domain, comma-separated.
-# Each domain also covers www. and any other subdomain (e.g. staging.bwar.vote).
-# To add a site: add it here, then run `npm run deploy`.
-ALLOWED_DOMAINS = "betterwyo.org, bwar.vote"
 # Leave as "auto" to show the legislature currently in office. It switches to the
 # newly elected members on the first Monday in January after an election, when
 # their terms legally begin (Jan 4, 2027). Or pin a year, e.g. "2027".
 ROSTER_YEAR = "auto"
 
-# Secrets (set with `npx wrangler secret put NAME`, never put them in this file):
+# Per-deployment settings are stored as secrets, so they stay out of this file
+# and deploys never change them. Set each with `npx wrangler secret put NAME`:
 #   GOOGLE_MAPS_API_KEY  Google Geocoding API key
-#   REFRESH_TOKEN        optional; lets you force a roster refresh via POST /api/refresh
+#   ALLOWED_DOMAINS      Websites allowed to use the lookup, comma-separated,
+#                        e.g. "example.org, example.com". Each also covers www.
+#                        and other subdomains. Re-enter the full list to change it.
+#   CONTACT_EMAIL        Optional; shown on the demo page for requesting access
+#   REFRESH_TOKEN        Optional; lets you force a roster refresh via POST /api/refresh

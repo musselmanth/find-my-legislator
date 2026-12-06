@@ -15,7 +15,7 @@ class UserError extends Error {
   }
 }
 
-// ALLOWED_DOMAINS is a comma-separated list of domains, e.g. "betterwyo.org, bwar.vote".
+// ALLOWED_DOMAINS is a comma-separated list of domains, e.g. "example.org, example.com".
 // Each one also covers its subdomains (www., staging., ...). "*" allows any site.
 export function isAllowedOrigin(origin, allowedDomains, selfOrigin) {
   let url;
@@ -166,6 +166,11 @@ export default {
       if (pathname === '/api/lookup' && request.method === 'GET') {
         if (!ok) throw new UserError('This site is not allowed to use the lookup.', 403);
         return json(await lookup(request, env, ctx), 200, corsOrigin);
+      }
+
+      // Deployment details for the demo page (CONTACT_EMAIL is set per deployment).
+      if (pathname === '/api/info' && request.method === 'GET') {
+        return json({ contactEmail: env.CONTACT_EMAIL || null }, 200, corsOrigin, { 'cache-control': 'public, max-age=300' });
       }
 
       if (pathname === '/api/roster' && request.method === 'GET') {

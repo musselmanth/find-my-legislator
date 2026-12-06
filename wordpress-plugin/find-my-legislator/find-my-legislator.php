@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Find My Legislator
- * Plugin URI:        https://find-my-legislator.tommusselman.com
+ * Plugin URI:        __HOME_URL__
  * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or type the shortcode [find_my_legislator] (in Beaver Builder, put it in an HTML module). Options: title="…", intro="…", locate="on" (adds "Use my current location"), accent="#262262", match-site="off". Click "View details" for full instructions.
  * Version:           1.2.0
  * Requires at least: 5.8
@@ -16,14 +16,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Where the widget is hosted. Filled in by `npm run package-plugin -- <worker URL>`.
+// Where the widget is hosted, and who to contact. Filled in when the zip is built by
+// `npm run package-plugin -- <worker URL> <contact email>`.
 // Can also be overridden in wp-config.php with define( 'FML_WIDGET_URL', '...' );
 if ( ! defined( 'FML_WIDGET_URL' ) ) {
 	define( 'FML_WIDGET_URL', '__WIDGET_URL__' );
 }
 define( 'FML_VERSION', '1.2.0' );
 define( 'FML_SLUG', 'find-my-legislator' );
-define( 'FML_HOME', 'https://find-my-legislator.tommusselman.com' );
+define( 'FML_HOME', '__HOME_URL__' );
 
 /**
  * Outputs the placeholder the widget draws itself into, and loads the widget script once per page.
@@ -137,7 +138,7 @@ HTML;
 <li>Click <strong>Activate Plugin</strong>.</li>
 </ol>
 <p>To update, upload the new zip the same way and choose <strong>Replace current with uploaded</strong>. Pages already using the lookup keep working.</p>
-<p>The lookup only works on websites approved to use it. To add another website, email <a href="mailto:tmusselman@gmail.com">tmusselman@gmail.com</a>.</p>
+<p>The lookup only works on websites approved to use it. To add another website, email <a href="mailto:__CONTACT_EMAIL__">__CONTACT_EMAIL__</a>.</p>
 HTML;
 
 	$faq = <<<'HTML'
@@ -154,7 +155,7 @@ HTML;
 <h4>What happens to the addresses people type?</h4>
 <p>They're sent to Google to find their location. The lookup doesn't save addresses or device locations.</p>
 <h4>Who do I contact for help?</h4>
-<p>Email <a href="mailto:tmusselman@gmail.com">tmusselman@gmail.com</a>. More examples are on the <a href="https://find-my-legislator.tommusselman.com">demo page</a>.</p>
+<p>Email <a href="mailto:__CONTACT_EMAIL__">__CONTACT_EMAIL__</a>. More examples are on the <a href="__HOME_URL__">demo page</a>.</p>
 HTML;
 
 	$changelog = <<<'HTML'

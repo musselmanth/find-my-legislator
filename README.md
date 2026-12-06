@@ -1,11 +1,16 @@
 # Find My Legislator
 
-A small address lookup for Wyoming. A visitor types a home address and sees their
-**State House** and **State Senate** legislators, with photo and a link to their
-wyoleg.gov profile. It can go on any page of betterwyo.org, as many times as you like.
+An address lookup for Wyoming legislators that you can add to any website. A visitor
+enters a home address, or optionally uses their device's location, and sees their
+**State House** and **State Senate** legislators with photos and links to their
+wyoleg.gov profiles.
+
+It runs as a single Cloudflare Worker that serves the lookup API, the embeddable widget,
+and a demo page with instructions. There's also a WordPress plugin, with a block and a
+shortcode.
 
 ```
- WordPress page                     Cloudflare Worker (this repo)                    Outside services
+ Any web page                       Cloudflare Worker (this repo)                    Outside services
 ┌───────────────────┐  address   ┌────────────────────────────────────┐  geocode  ┌──────────────────┐
 │ widget.js draws   │ ─────────▶ │ /api/lookup                        │ ────────▶ │ Google Geocoding │
 │ the form + result │ ◀───────── │  • point-in-district (Census maps) │           └──────────────────┘
@@ -14,118 +19,158 @@ wyoleg.gov profile. It can go on any page of betterwyo.org, as many times as you
                                  └────────────────────────────────────┘           └──────────────────┘
 ```
 
-- **No database to maintain.** Once a day, just after midnight Wyoming time, the Worker reads the legislator list from
-  `api.wyoleg.gov`, the same public API the wyoleg.gov website uses, and saves it in
-  Cloudflare KV. New members, replacements and newly posted photos show up on their own.
-- **New legislature.** By default it shows the legislature in office. It switches to the
-  newly elected members on the first Monday in January after an election, the day their
-  terms legally begin (Wyoming Constitution, Art. 3 §1). The next switch is January 4,
-  2027. The session itself opens January 12. Until wyoleg.gov has published the new
-  list, it keeps showing the previous one. To choose a year yourself,
-  set `ROSTER_YEAR` in `wrangler.toml`, for example `"2027"`.
-- **Never breaks on a bad day.** A refresh is only saved if it fills nearly every seat. If
-  wyoleg.gov is down or returns something odd, the last good list stays in place.
-- **Google key stays secret.** It lives only in the Worker. Only the websites listed in
-  `ALLOWED_DOMAINS` (betterwyo.org and bwar.vote to start) can use the lookup, and each
-  visitor is limited to 20 searches a minute.
-- **Accurate boundaries.** District lines are the official US Census Bureau TIGER/Line 2024
-  files (Wyoming's 2022 redistricting plan), at full detail.
+## Features
 
-## Setup (one time)
+- **No database to maintain.** Once a day, just after midnight Wyoming time, the Worker
+  reads the legislator list from `api.wyoleg.gov` (the public API behind wyoleg.gov) and
+  saves it in Cloudflare KV. New members, mid-term replacements and new photos appear on
+  their own.
+- **Follows the legislative calendar.** It switches to newly elected members on the first
+  Monday in January after an election, when their terms legally begin (Wyoming
+  Constitution, Art. 3 §1). To show a particular year instead, set `ROSTER_YEAR`.
+- **Fails safe.** A refresh is only saved if it fills nearly every seat. If wyoleg.gov is
+  down or returns something odd, the last good list stays in place.
+- **Accurate boundaries.** Districts are the official US Census Bureau TIGER/Line 2024
+  files (Wyoming's 2022 plan) at full detail, so addresses near a line land correctly.
+- **Careful with addresses.**
+  - Addresses that name another state or ZIP are turned away before Google is called.
+  - Vague or partial matches are flagged to the visitor.
+  - The cleaned-up address Google matched is shown in the input box.
+- **Fits the host site.**
+  - The widget's button copies the style of the site's own buttons (Beaver Builder,
+    WordPress button block, Elementor).
+  - Its Shadow DOM keeps theme CSS from breaking it.
+  - It fills its container with no outer margin.
+- **Protects your Google key.**
+  - The key stays in the Worker.
+  - Only domains you list can use the lookup.
+  - Each visitor is limited to 20 searches a minute.
+  - Coordinates and device-location lookups never call Google.
 
-You need Node.js 20+ and a Cloudflare account (the free plan is enough).
+## Deploy your own
+
+You need Node.js 20+, a Cloudflare account (the free Workers plan works), and a Google
+Cloud API key with the **Geocoding API** enabled.
 
 1. **Install:** `npm install`
 2. **Log in to Cloudflare:** `npx wrangler login`
-3. **Create the storage for the legislator list:**
-   `npx wrangler kv namespace create ROSTER`
-   Copy the `id` it prints into `wrangler.toml`, replacing `REPLACE_WITH_KV_NAMESPACE_ID`.
-4. **Add your Google key:** `npx wrangler secret put GOOGLE_MAPS_API_KEY`
-   In Google Cloud Console, restrict this key to the **Geocoding API** only and set a
-   daily quota cap. It's used from a server, so it can't have a website restriction.
-5. **Deploy:** `npm run deploy`
-   This prints your Worker's address, for example `https://find-my-legislator.<you>.workers.dev`.
-   Open it to see a demo page. The legislator list loads on the first search.
-6. **Build the WordPress plugin:**
-   `npm run package-plugin -- https://find-my-legislator.<you>.workers.dev`
-   This creates `dist/find-my-legislator.zip`.
+3. **Create the roster storage:** `npx wrangler kv namespace create ROSTER`. Put the `id`
+   it prints into `wrangler.toml` under `[[kv_namespaces]]`.
+4. **Choose an address.** In `wrangler.toml`, either change `routes` to a hostname on a
+   domain in your Cloudflare account (for example `legislators.example.org`) or delete
+   that line to use only the `*.workers.dev` address.
+5. **Add the Google key:** `npx wrangler secret put GOOGLE_MAPS_API_KEY`. In Google
+   Cloud, restrict the key to the Geocoding API and set a daily quota cap. It's used from
+   a server, so a website restriction won't work.
+6. **Deploy:** `npm run deploy`
+7. **Set your deployment's settings** as secrets. They stay out of the repo, and deploys
+   never change them:
 
-Optional: if betterwyo.org's DNS is on Cloudflare, add a custom domain such as
-`legislators.betterwyo.org` to the Worker (Workers → your Worker → Settings → Domains).
-Searches for the same address are then cached, which saves Google calls. Build the plugin
-with that address instead.
+   | Command | Value to enter |
+   | --- | --- |
+   | `npx wrangler secret put ALLOWED_DOMAINS` | Websites allowed to use the lookup, e.g. `example.org, example.com` |
+   | `npx wrangler secret put CONTACT_EMAIL` | Optional. Shown on the demo page as the address for requesting access |
+8. **Check it:** open your Worker's address. The demo page should load, and the legislator
+   list loads on the first search.
+9. **Build the WordPress plugin** (optional):
+   `npm run package-plugin -- https://your-worker-address you@example.org`
+   This writes `dist/find-my-legislator.zip` with your Worker's address and contact email
+   built in.
 
-## Putting it on the website
+### Allowing a website
 
-**Recommended: the plugin.** In WordPress go to **Plugins → Add New → Upload Plugin**,
-choose `find-my-legislator.zip`, then **Activate**. After that, anyone editing a page can:
+Run `npx wrangler secret put ALLOWED_DOMAINS` and enter the **full** list, including the
+new domain. Secret values can't be read back, so keep your list somewhere handy. It takes
+effect within a minute, without a redeploy. Each domain also covers `www.` and any other subdomain, so `example.org` allows
+`www.example.org` and `staging.example.org`. Only `https://` sites are accepted, and
+`localhost` is always allowed for testing.
 
-- click **+**, search **legislator**, and add the **Find My Legislator** block, or
-- type `[find_my_legislator]` anywhere (Classic editor, page builders, widget areas).
+If a site's staging copy lives on a different domain, such as `yoursite.wpengine.com`, add
+that domain too.
 
-Selecting the block shows panels for the heading, intro, and the "Use my current location"
-switch. The shortcode takes the same options, and the script tag takes them with `data-` in front:
+## Adding it to a website
 
-| Shortcode | What it does |
-| --- | --- |
-| `title="..."` | Heading (`title=""` hides it) |
-| `intro="..."` | Sentence under the heading |
-| `locate="on"` | Adds a "Use my current location" link. **Off by default.** |
-| `accent="#262262"` | Link color (and button color on pages with no other buttons) |
-| `match-site="off"` | Don't copy the site's own button style |
+**WordPress.** Install the plugin zip: **Plugins → Add New Plugin → Upload Plugin**, then
+**Activate**. Then:
 
-The plugin passes every shortcode setting through to the widget, so new widget options don't
-need a plugin update. The demo page at the Worker's address documents all of this for other
-organizations, and says how to request access.
+- **Beaver Builder:** put `[find_my_legislator]` in an **HTML** module.
+- **Classic Editor:** type `[find_my_legislator]` on its own line.
+- **Block editor:** add the **Find My Legislator** block.
 
-**Without the plugin**, an administrator can paste this into a **Custom HTML** block:
+The plugin's **View details** link, on the Plugins screen, shows site editors the full
+instructions. To update the plugin, upload a new zip and choose **Replace current with
+uploaded**.
+
+**Any other site:**
 
 ```html
-<script src="https://find-my-legislator.<you>.workers.dev/widget.js" async></script>
+<script src="https://your-worker-address/widget.js" async></script>
 ```
 
-WordPress removes `<script>` tags typed by Editors and Authors (only Administrators may
-add them), so the plugin is the safer choice for a team.
+The widget appears where the tag is placed. For several on one page, put
+`<div data-find-my-legislator></div>` wherever you want one and load the script once.
 
-## Adding another website
+### Options
 
-1. In `wrangler.toml`, add the domain to `ALLOWED_DOMAINS`:
-   `ALLOWED_DOMAINS = "betterwyo.org, bwar.vote, newsite.org"`
-   Just the domain. It automatically covers `www.newsite.org` and any other subdomain.
-2. Run `npm run deploy`.
-3. On that WordPress site, upload and activate the same `find-my-legislator.zip`. The
-   plugin is identical for every site.
+| Shortcode | Script tag or `<div>` | What it does |
+| --- | --- | --- |
+| `title="..."` | `data-title="..."` | Heading text. An empty value hides it. |
+| `intro="..."` | `data-intro="..."` | Sentence under the heading |
+| `locate="on"` | `data-locate="on"` | Adds a "Use my current location" link. **Off by default.** |
+| `accent="#262262"` | `data-accent="#262262"` | Link color (and button color on pages with no other buttons) |
+| `match-site="off"` | `data-match-site="off"` | Don't copy the site's own button style |
 
-If a site has a staging copy on a different domain (some hosts use addresses like
-`yoursite.wpengine.com`), add that domain too to try the widget there.
+The plugin passes every shortcode setting through to the widget, so new widget options
+don't need a plugin update. A site's CSS can also set `--fml-max-width` and `--fml-margin`
+on the widget.
 
-Edit the list in `wrangler.toml` rather than in the Cloudflare dashboard. Each deploy
-replaces dashboard settings with the values in this file.
+## Running it
 
-## Day to day
+- **Roster:** `GET /api/roster` shows the year in use, every legislator, `updatedAt` (last
+  real change) and `checkedAt` (last check).
+- **Force a refresh:** set a secret once with `npx wrangler secret put REFRESH_TOKEN`, then
+  run `curl -X POST -H "Authorization: Bearer <token>" https://your-worker-address/api/refresh`.
+- **Pin a year:** set `ROSTER_YEAR` in `wrangler.toml` (for example `"2027"`) and deploy.
+  `"auto"` follows the calendar described above.
+- **Custom domain caching:** on a custom domain, repeat searches for the same address are
+  cached for up to 30 days, which saves Google calls. Cloudflare doesn't cache on
+  `*.workers.dev`.
 
-Nothing to do. To check what it's showing, open `/api/roster` on the Worker: it lists
-the year, every legislator, `updatedAt` (last real change) and `checkedAt` (last check).
+### API
 
-To force an update right away, set a secret once with `npx wrangler secret put REFRESH_TOKEN`
-and then run:
-`curl -X POST -H "Authorization: Bearer <token>" https://<worker>/api/refresh`
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/lookup?address=...` | Geocode an address and return its House and Senate legislators |
+| `GET /api/lookup?lat=..&lng=..` | Same, for coordinates (no Google call) |
+| `GET /api/roster` | The saved legislator list |
+| `GET /api/info` | Deployment details for the demo page (`contactEmail`) |
+| `POST /api/refresh` | Refresh the roster now (needs `REFRESH_TOKEN`) |
 
 ## Development
 
-- `npm test`: district matching, roster rules (mid-term replacements, missing photos,
-  year switch, bad data rejected) and the lookup API, with Google faked.
-- `npm run dev`: runs the Worker locally at http://localhost:8787. Put
-  `GOOGLE_MAPS_API_KEY=...` in a `.dev.vars` file to try real addresses. Without a key you
-  can still try `/api/lookup?lat=41.14&lng=-104.82`.
-- `npm run build:districts`: rebuild `public/data/districts.json` from the Census. Only
-  needed after Wyoming redistricts.
+- `npm test` covers district matching, the roster rules (mid-term replacements, missing
+  photos, the January switch, rejecting bad data), address screening, allowed domains, and
+  the lookup API, with Google faked.
+- `npm run dev` runs the Worker at http://localhost:8787. Put `GOOGLE_MAPS_API_KEY=...` in
+  a `.dev.vars` file to try real addresses. Without a key, coordinates still work, such as
+  `/api/lookup?lat=41.14&lng=-104.82`.
+- `npm run build:districts` rebuilds `public/data/districts.json` from the Census Bureau.
+  This is only needed after Wyoming redistricts.
 
 | Path | What it is |
 | --- | --- |
-| `src/index.js` | Worker: `/api/lookup`, `/api/roster`, `/api/refresh`, cron |
-| `src/roster.js` | Reads wyoleg.gov and keeps the list in KV |
+| `src/index.js` | Worker: API routes, allowed domains, geocoding, cron |
+| `src/roster.js` | Reads wyoleg.gov and keeps the roster in KV |
 | `src/districts.js` | Finds the House and Senate districts for a point |
+| `src/address.js` | Turns away addresses that are clearly outside Wyoming |
 | `public/widget.js` | The embeddable widget (no dependencies) |
-| `public/index.html` | Demo page at the Worker's address |
-| `wordpress-plugin/` | The plugin source (block + shortcode) |
+| `public/index.html` | Demo page and instructions, served at the Worker's address |
+| `wordpress-plugin/` | Plugin source: block, shortcode, and the "View details" popup |
+| `scripts/` | District builder and plugin packager |
+
+## Data and privacy
+
+Legislator names, photos and profile links come from the Wyoming Legislature
+(wyoleg.gov). District boundaries come from the US Census Bureau. Typed addresses are sent
+to Google's Geocoding API. The Worker doesn't store addresses or device locations; it
+only caches geocoding results, on custom domains.
