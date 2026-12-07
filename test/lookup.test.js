@@ -21,6 +21,8 @@ const env = {
 const ctx = { waitUntil() {} };
 const realFetch = globalThis.fetch;
 let google; // the fake Geocoding API response
+let places = {}; // fake Places API responses
+let calls = [];
 
 function geocodeResult({ lat, lng, types = ['street_address'], locationType = 'ROOFTOP', state = 'WY', partial = false }) {
   return {
@@ -37,10 +39,20 @@ function geocodeResult({ lat, lng, types = ['street_address'], locationType = 'R
 
 beforeEach(() => {
   globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
-  globalThis.fetch = async (url) => {
-    assert.match(String(url), /components=country%3AUS%7Cadministrative_area%3AWY/);
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    if (url.startsWith('https://places.googleapis.com/v1/places:autocomplete')) {
+      calls.push({ url, body: JSON.parse(init.body), headers: init.headers });
+      return new Response(JSON.stringify(places.autocomplete));
+    }
+    if (url.startsWith('https://places.googleapis.com/v1/places/')) {
+      calls.push({ url, headers: init.headers });
+      return new Response(JSON.stringify(places.details), { status: places.detailsStatus || 200 });
+    }
+    assert.match(url, /components=country%3AUS%7Cadministrative_area%3AWY/);
     return new Response(JSON.stringify(google));
   };
+  calls = [];
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -131,4 +143,71 @@ test('allowed domains cover www and other subdomains, over https only', () => {
   // Pasting full addresses into the list works too.
   assert.equal(isAllowedOrigin('https://www.example.com', 'https://www.example.com/', 'https://w.example'), true);
   assert.equal(isAllowedOrigin('https://anything.example', '*', 'https://w.example'), true);
+});
+
+const SESSION = '0b7e2c1a-5d4f-4e8a-9c3b-2a1f0e9d8c7b';
+const prediction = (placeId, text, main, secondary) => ({
+  placePrediction: {
+    placeId, text: { text },
+    structuredFormat: { mainText: { text: main }, secondaryText: { text: secondary } },
+  },
+});
+
+test('address suggestions are limited to Wyoming and share the session token', async () => {
+  places.autocomplete = {
+    suggestions: [
+      prediction('ChIJcheyenne000001', '200 W 24th St, Cheyenne, WY, USA', '200 W 24th St', 'Cheyenne, WY, USA'),
+      prediction('ChIJidaho00000001', '200 W 24th St, Idaho Falls, ID, USA', '200 W 24th St', 'Idaho Falls, ID, USA'),
+    ],
+  };
+  const res = await worker.fetch(
+    new Request(`https://fml.example/api/suggest?q=200+W+24th&session=${SESSION}`, { headers: { Origin: 'https://example.org' } }), env, ctx);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.suggestions, [
+    { placeId: 'ChIJcheyenne000001', text: '200 W 24th St, Cheyenne, WY', main: '200 W 24th St', secondary: 'Cheyenne, WY' },
+  ]);
+  assert.equal(calls[0].body.sessionToken, SESSION);
+  assert.ok(calls[0].body.locationRestriction.rectangle);
+});
+
+test('suggestions need a session token, and other websites are refused', async () => {
+  assert.equal((await worker.fetch(new Request('https://fml.example/api/suggest?q=200+W+24th'), env, ctx)).status, 400);
+  const res = await worker.fetch(
+    new Request(`https://fml.example/api/suggest?q=200+W+24th&session=${SESSION}`, { headers: { Origin: 'https://someone-else.example' } }), env, ctx);
+  assert.equal(res.status, 403);
+  assert.equal(calls.length, 0);
+});
+
+test('an address naming another state gets no suggestions and no Google call', async () => {
+  const res = await worker.fetch(new Request(`https://fml.example/api/suggest?q=${encodeURIComponent('1600 Broadway, Denver, CO')}&session=${SESSION}`), env, ctx);
+  assert.deepEqual(await res.json(), { suggestions: [] });
+  assert.equal(calls.length, 0);
+});
+
+test('a picked suggestion is looked up with Place Details, ending the session', async () => {
+  places.details = {
+    location: { latitude: 41.14, longitude: -104.8202 },
+    formattedAddress: '200 W 24th St, Cheyenne, WY 82001, USA',
+    types: ['street_address'],
+    addressComponents: [{ shortText: 'WY', types: ['administrative_area_level_1', 'political'] }],
+  };
+  const res = await get(`placeId=ChIJcheyenne000001&session=${SESSION}`, { Origin: 'https://example.org' });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.address, '200 W 24th St, Cheyenne, WY 82001, USA');
+  assert.equal(body.approximate, false);
+  assert.equal(body.house.district, 11);
+  assert.match(calls[0].url, new RegExp(`/places/ChIJcheyenne000001\\?sessionToken=${SESSION}$`));
+  assert.equal(calls[0].headers['X-Goog-FieldMask'], 'location,formattedAddress,types,addressComponents');
+});
+
+test('a picked place outside Wyoming is rejected', async () => {
+  places.details = {
+    location: { latitude: 43.49, longitude: -112.03 },
+    formattedAddress: '200 W 24th St, Idaho Falls, ID 83402, USA',
+    types: ['street_address'],
+    addressComponents: [{ shortText: 'ID', types: ['administrative_area_level_1', 'political'] }],
+  };
+  assert.equal((await get(`placeId=ChIJidaho00000001&session=${SESSION}`)).status, 404);
 });

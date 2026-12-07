@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Find My Legislator
  * Plugin URI:        __HOME_URL__
- * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or type the shortcode [find_my_legislator] (in Beaver Builder, put it in an HTML module). Options: title="…", intro="…", locate="on" (adds "Use my current location"), accent="#262262", match-site="off". Click "View details" for full instructions.
- * Version:           1.2.0
+ * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or type the shortcode [find_my_legislator] (in Beaver Builder, put it in an HTML module). Options: title="…", intro="…", locate="on" (adds "Use my current location"), suggest="off" (no address suggestions), accent="#262262", match-site="off". Click "View details" for full instructions.
+ * Version:           1.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Tom Musselman
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( ! defined( 'FML_WIDGET_URL' ) ) {
 	define( 'FML_WIDGET_URL', '__WIDGET_URL__' );
 }
-define( 'FML_VERSION', '1.2.0' );
+define( 'FML_VERSION', '1.3.0' );
 define( 'FML_SLUG', 'find-my-legislator' );
 define( 'FML_HOME', '__HOME_URL__' );
 
@@ -85,6 +85,9 @@ function fml_register_block() {
 				if ( ! empty( $attributes['locate'] ) ) {
 					$settings['locate'] = 'on';
 				}
+				if ( isset( $attributes['suggest'] ) && ! $attributes['suggest'] ) {
+					$settings['suggest'] = 'off';
+				}
 				$inner = fml_render( $settings );
 				return '<div ' . get_block_wrapper_attributes() . '>' . $inner . '</div>';
 			},
@@ -124,6 +127,7 @@ function fml_details_sections() {
 <li><code>title="Who represents you?"</code> replaces the heading. <code>title=""</code> hides it.</li>
 <li><code>intro="Type your address below."</code> replaces the sentence under the heading.</li>
 <li><code>locate="on"</code> adds a "Use my current location" link, so visitors can look up their legislators from their device's location. Off by default.</li>
+<li><code>suggest="off"</code> turns off the address suggestions that appear while visitors type.</li>
 <li><code>accent="#262262"</code> sets the link color, using a color code. It also sets the button color on pages with no other buttons.</li>
 <li><code>match-site="off"</code> stops the button from copying your site's button style.</li>
 </ul>
@@ -159,6 +163,8 @@ HTML;
 HTML;
 
 	$changelog = <<<'HTML'
+<h4>1.3.0</h4>
+<ul><li>Address suggestions while typing (turn off with <code>suggest="off"</code>), and an &times; to clear the address box.</li></ul>
 <h4>1.2.0</h4>
 <ul><li>Added this details popup, with instructions and customization options.</li></ul>
 <h4>1.1.0</h4>

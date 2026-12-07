@@ -1,7 +1,7 @@
 === Find My Legislator ===
 Requires at least: 5.8
 Tested up to: 6.9
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 
 Visitors type their address to see their Wyoming House and Senate legislators.
@@ -25,6 +25,7 @@ Optional settings for the shortcode:
   title="..."        replaces the heading (title="" hides it)
   intro="..."        replaces the sentence under the heading
   locate="on"        adds a "Use my current location" link (off by default)
+  suggest="off"      turns off address suggestions while typing
   accent="#262262"   link color (and button color on pages with no other buttons)
   match-site="off"   don't copy the site's own button style
 

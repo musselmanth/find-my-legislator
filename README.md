@@ -33,6 +33,7 @@ shortcode.
 - **Accurate boundaries.** Districts are the official US Census Bureau TIGER/Line 2024
   files (Wyoming's 2022 plan) at full detail, so addresses near a line land correctly.
 - **Careful with addresses.**
+  - Suggests matching Wyoming addresses as the visitor types (Google Places Autocomplete).
   - Addresses that name another state or ZIP are turned away before Google is called.
   - Vague or partial matches are flagged to the visitor.
   - The cleaned-up address Google matched is shown in the input box.
@@ -44,13 +45,18 @@ shortcode.
 - **Protects your Google key.**
   - The key stays in the Worker.
   - Only domains you list can use the lookup.
-  - Each visitor is limited to 20 searches a minute.
+  - Each visitor is limited to 20 searches and 120 suggestion requests a minute.
+  - Suggestions keep Google requests down: they start only after a house number
+    and 3 letters of the street, wait for a pause in typing, and narrow the list
+    already showing instead of asking again while it still fits. A search
+    typically uses 1–4 autocomplete requests plus one Place Details request.
   - Coordinates and device-location lookups never call Google.
 
 ## Deploy your own
 
 You need Node.js 20+, a Cloudflare account (the free Workers plan works), and a Google
-Cloud API key with the **Geocoding API** enabled.
+Cloud API key with the **Geocoding API** and **Places API (New)** enabled. Places
+powers the address suggestions; without it, typed searches still work.
 
 1. **Install:** `npm install`
 2. **Log in to Cloudflare:** `npx wrangler login`
@@ -60,7 +66,7 @@ Cloud API key with the **Geocoding API** enabled.
    domain in your Cloudflare account (for example `legislators.example.org`) or delete
    that line to use only the `*.workers.dev` address.
 5. **Add the Google key:** `npx wrangler secret put GOOGLE_MAPS_API_KEY`. In Google
-   Cloud, restrict the key to the Geocoding API and set a daily quota cap. It's used from
+   Cloud, restrict the key to those two APIs and set daily quota caps. It's used from
    a server, so a website restriction won't work.
 6. **Deploy:** `npm run deploy`
 7. **Set your deployment's settings** as secrets. They stay out of the repo, and deploys
@@ -117,6 +123,7 @@ The widget appears where the tag is placed. For several on one page, put
 | `title="..."` | `data-title="..."` | Heading text. An empty value hides it. |
 | `intro="..."` | `data-intro="..."` | Sentence under the heading |
 | `locate="on"` | `data-locate="on"` | Adds a "Use my current location" link. **Off by default.** |
+| `suggest="off"` | `data-suggest="off"` | Turns off address suggestions while typing |
 | `accent="#262262"` | `data-accent="#262262"` | Link color (and button color on pages with no other buttons) |
 | `match-site="off"` | `data-match-site="off"` | Don't copy the site's own button style |
 
@@ -142,6 +149,8 @@ on the widget.
 | --- | --- |
 | `GET /api/lookup?address=...` | Geocode an address and return its House and Senate legislators |
 | `GET /api/lookup?lat=..&lng=..` | Same, for coordinates (no Google call) |
+| `GET /api/suggest?q=...&session=...` | Wyoming address suggestions while typing (Places Autocomplete) |
+| `GET /api/lookup?placeId=...&session=...` | Look up a picked suggestion (Place Details; ends the session) |
 | `GET /api/roster` | The saved legislator list |
 | `GET /api/info` | Deployment details for the demo page (`contactEmail`) |
 | `POST /api/refresh` | Refresh the roster now (needs `REFRESH_TOKEN`) |
@@ -172,5 +181,5 @@ on the widget.
 
 Legislator names, photos and profile links come from the Wyoming Legislature
 (wyoleg.gov). District boundaries come from the US Census Bureau. Typed addresses are sent
-to Google's Geocoding API. The Worker doesn't store addresses or device locations; it
+to Google's Geocoding and Places APIs. The Worker doesn't store addresses or device locations; it
 only caches geocoding results, on custom domains.

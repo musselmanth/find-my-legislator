@@ -47,6 +47,12 @@
 							help: "Lets visitors look up their legislators using their device's location instead of typing an address.",
 							checked: !! a.locate,
 							onChange: function ( v ) { props.setAttributes( { locate: v } ); },
+						} ),
+						el( ToggleControl, {
+							label: 'Suggest addresses while typing',
+							help: 'Shows matching Wyoming addresses as visitors type.',
+							checked: a.suggest !== false,
+							onChange: function ( v ) { props.setAttributes( { suggest: v } ); },
 						} )
 					)
 				),

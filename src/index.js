@@ -3,6 +3,8 @@ import { getRoster, refreshRoster } from './roster.js';
 import { outsideWyoming } from './address.js';
 
 const GEOCODE_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
+const AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
+const PLACE_URL = 'https://places.googleapis.com/v1/places/';
 // Result types precise enough to pin one house (not a whole town or road).
 const PRECISE_TYPES = ['street_address', 'premise', 'subpremise', 'establishment', 'point_of_interest'];
 const PRECISE_LOCATIONS = ['ROOFTOP', 'RANGE_INTERPOLATED'];
@@ -96,6 +98,96 @@ async function geocode(address, env, ctx) {
   return result;
 }
 
+// Google session tokens: URL-safe, up to 36 characters (the widget sends a UUID).
+const SESSION_RE = /^[A-Za-z0-9_-]{8,36}$/;
+const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,400}$/;
+
+async function limit(limiter, request) {
+  if (!limiter) return;
+  const { success } = await limiter.limit({ key: request.headers.get('CF-Connecting-IP') || 'unknown' });
+  if (!success) throw new UserError('Too many searches. Please wait a minute and try again.', 429);
+}
+
+// Address suggestions while the visitor types (Places Autocomplete, New).
+// Typing and then picking a suggestion is one Google "session": the
+// autocomplete requests aren't billed separately when the session ends with the
+// Place Details call in placeDetails() below, using the same session token.
+async function suggest(request, env) {
+  if (!env.GOOGLE_MAPS_API_KEY) throw new Error('GOOGLE_MAPS_API_KEY is not set');
+  const params = new URL(request.url).searchParams;
+  const q = (params.get('q') || '').trim();
+  const session = params.get('session') || '';
+  if (!SESSION_RE.test(session)) throw new UserError('Missing session.');
+  if (q.length < 3 || q.length > 200 || outsideWyoming(q)) return { suggestions: [] };
+  await limit(env.SUGGEST_LIMITER, request);
+
+  const res = await fetch(AUTOCOMPLETE_URL, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+      'X-Goog-FieldMask': 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat',
+    },
+    body: JSON.stringify({
+      input: q,
+      sessionToken: session,
+      includedRegionCodes: ['us'],
+      // Wyoming is a rectangle; anything in the sliver of a neighbor state is dropped below.
+      locationRestriction: {
+        rectangle: {
+          low: { latitude: WY_BOUNDS.minLat, longitude: WY_BOUNDS.minLng },
+          high: { latitude: WY_BOUNDS.maxLat, longitude: WY_BOUNDS.maxLng },
+        },
+      },
+      includedPrimaryTypes: ['street_address', 'premise', 'subpremise'],
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(`Google autocomplete: ${res.status} ${data.error?.message || ''}`);
+  return {
+    suggestions: (data.suggestions || [])
+      .map((s) => s.placePrediction)
+      .filter((p) => p && p.placeId && /\bWY\b/.test(p.text?.text || ''))
+      .slice(0, 5)
+      .map((p) => ({
+        placeId: p.placeId,
+        text: p.text.text.replace(/,\s*USA$/, ''),
+        main: p.structuredFormat?.mainText?.text || p.text.text,
+        secondary: (p.structuredFormat?.secondaryText?.text || '').replace(/,\s*USA$/, ''),
+      })),
+  };
+}
+
+// The location of a picked suggestion. Ends the autocomplete session.
+async function placeDetails(placeId, session, env) {
+  if (!env.GOOGLE_MAPS_API_KEY) throw new Error('GOOGLE_MAPS_API_KEY is not set');
+  const url = new URL(PLACE_URL + encodeURIComponent(placeId));
+  if (session) url.searchParams.set('sessionToken', session);
+  const res = await fetch(url, {
+    headers: {
+      'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+      // Essentials fields only, the cheapest Place Details tier.
+      'X-Goog-FieldMask': 'location,formattedAddress,types,addressComponents',
+    },
+  });
+  const p = await res.json();
+  if (res.status === 404 || (res.status === 400 && /place ?id/i.test(p.error?.message || ''))) {
+    throw new UserError("We couldn't find that address. Please check it and try again.", 404);
+  }
+  if (!res.ok) throw new Error(`Google place details: ${res.status} ${p.error?.message || ''}`);
+  const state = (p.addressComponents || []).find((c) => c.types?.includes('administrative_area_level_1'));
+  if (!p.location || (state && state.shortText !== 'WY')) {
+    throw new UserError("We couldn't find that address in Wyoming. Please enter a Wyoming street address.", 404);
+  }
+  return {
+    lat: p.location.latitude,
+    lng: p.location.longitude,
+    formattedAddress: p.formattedAddress || null,
+    approximate: !(p.types || []).some((t) => PRECISE_TYPES.includes(t)),
+    partialMatch: false,
+  };
+}
+
 function seat(roster, chamber, n) {
   if (!n) return null;
   const person = roster && roster[chamber === 'H' ? 'house' : 'senate'][n];
@@ -109,8 +201,15 @@ async function lookup(request, env, ctx) {
   const typed = (params.get('address') || '').match(/^\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
   const lat = parseFloat(typed ? typed[1] : params.get('lat'));
   const lng = parseFloat(typed ? typed[2] : params.get('lng'));
+  const placeId = params.get('placeId');
   if (Number.isFinite(lat) && Number.isFinite(lng)) {
     point = { lat, lng, formattedAddress: null, approximate: false, partialMatch: false };
+  } else if (placeId) {
+    // A suggestion the visitor picked.
+    if (!PLACE_ID_RE.test(placeId)) throw new UserError('Please enter your street address.');
+    const session = params.get('session');
+    await limit(env.LOOKUP_LIMITER, request);
+    point = await placeDetails(placeId, session && SESSION_RE.test(session) ? session : null, env);
   } else {
     const address = (params.get('address') || '').trim();
     if (address.length < 4) throw new UserError('Please enter your street address.');
@@ -118,11 +217,7 @@ async function lookup(request, env, ctx) {
     if (outsideWyoming(address)) {
       throw new UserError('That address looks like it is outside Wyoming. This lookup only covers Wyoming legislators.');
     }
-    if (env.LOOKUP_LIMITER) {
-      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-      const { success } = await env.LOOKUP_LIMITER.limit({ key: ip });
-      if (!success) throw new UserError('Too many searches. Please wait a minute and try again.', 429);
-    }
+    await limit(env.LOOKUP_LIMITER, request);
     point = await geocode(address, env, ctx);
   }
 
@@ -166,6 +261,11 @@ export default {
       if (pathname === '/api/lookup' && request.method === 'GET') {
         if (!ok) throw new UserError('This site is not allowed to use the lookup.', 403);
         return json(await lookup(request, env, ctx), 200, corsOrigin);
+      }
+
+      if (pathname === '/api/suggest' && request.method === 'GET') {
+        if (!ok) throw new UserError('This site is not allowed to use the lookup.', 403);
+        return json(await suggest(request, env), 200, corsOrigin);
       }
 
       // Deployment details for the demo page (CONTACT_EMAIL is set per deployment).

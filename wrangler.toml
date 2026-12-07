@@ -34,6 +34,12 @@ name = "LOOKUP_LIMITER"
 namespace_id = "1001"
 simple = { limit = 20, period = 60 }
 
+# Per-visitor limit on address suggestions while typing (several per search).
+[[ratelimits]]
+name = "SUGGEST_LIMITER"
+namespace_id = "1002"
+simple = { limit = 120, period = 60 }
+
 [vars]
 # Leave as "auto" to show the legislature currently in office. It switches to the
 # newly elected members on the first Monday in January after an election, when
@@ -42,7 +48,7 @@ ROSTER_YEAR = "auto"
 
 # Per-deployment settings are stored as secrets, so they stay out of this file
 # and deploys never change them. Set each with `npx wrangler secret put NAME`:
-#   GOOGLE_MAPS_API_KEY  Google Geocoding API key
+#   GOOGLE_MAPS_API_KEY  Google key with the Geocoding API and Places API (New) enabled
 #   ALLOWED_DOMAINS      Websites allowed to use the lookup, comma-separated,
 #                        e.g. "example.org, example.com". Each also covers www.
 #                        and other subdomains. Re-enter the full list to change it.

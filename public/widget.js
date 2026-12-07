@@ -13,6 +13,7 @@
  *   data-accent="#123456" link color (and button color if the page has no buttons)
  *   data-match-site="off" don't copy the style of the site's own buttons
  *   data-locate="on"      add a "Use my current location" button (off by default)
+ *   data-suggest="off"    don't suggest addresses while the visitor types
  *
  * It fills the width of whatever it's placed in and adds no outer margin, so
  * the page builder controls spacing. A site's CSS can override that with
@@ -36,13 +37,28 @@
     '.intro{margin:0 0 1em;font-size:.9em}' +
     'form{display:flex;flex-wrap:wrap;gap:.5em}' +
     'label{display:block;width:100%;font-weight:600;font-size:.95em}' +
-    'input{flex:999 1 16em;min-width:0;font:inherit;font-size:1em;padding:.6em .7em;border:1px solid #888;border-radius:var(--fml-btn-radius,6px);background:#fff;color:#1a1a1a}' +
+    '.field{position:relative;flex:999 1 16em;min-width:0}' +
+    'input{width:100%;font:inherit;font-size:1em;padding:.6em .7em;border:1px solid #888;border-radius:var(--fml-btn-radius,6px);background:#fff;color:#1a1a1a}' +
     'input:focus{outline:3px solid var(--accent);outline-offset:1px;border-color:var(--accent)}' +
     'button{flex:1 0 auto;font:inherit;font-size:1em;font-family:var(--fml-btn-font,inherit);font-weight:var(--fml-btn-weight,700);' +
     'text-transform:var(--fml-btn-transform,none);letter-spacing:var(--fml-btn-spacing,normal);padding:.6em 1.2em;' +
     'border:var(--fml-btn-border,0);border-radius:var(--fml-btn-radius,6px);background:var(--fml-btn-bg,var(--accent));color:var(--fml-btn-color,#fff);cursor:pointer}' +
     'button:hover{filter:brightness(1.12)}button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}' +
     'button[disabled]{opacity:.65;cursor:wait}' +
+    // Both labels share one grid cell, so the button is always as wide as the longer one.
+    'button.go{display:inline-grid;justify-items:center;align-items:center}.go span{grid-area:1/1}.go .off{visibility:hidden}' +
+    '.field input{padding-right:2.4em}' +
+    '.clear{position:absolute;right:.3em;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;' +
+    'width:1.9em;height:1.9em;padding:0;border:0;border-radius:50%;background:none;color:#666;cursor:pointer}' +
+    '.clear:hover{background:#eef2f6;color:#1a1a1a;filter:none}.clear[hidden]{display:none}.clear svg{width:1.1em;height:1.1em}' +
+    '.list{position:absolute;z-index:10;left:0;right:0;top:calc(100% + 3px);margin:0;padding:.3em 0;list-style:none;background:#fff;color:#1a1a1a;' +
+    'border:1px solid #888;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);text-align:left}' +
+    '.list[hidden]{display:none}' +
+    '.opt{padding:.45em .75em;cursor:pointer;line-height:1.3}' +
+    '.opt[aria-selected=true],.opt:hover{background:#eef2f6}' +
+    '.opt b{font-weight:600}.opt span{display:block;font-size:.85em;color:#555}' +
+    // Google's required attribution for its suggestions: plain "Google Maps" text.
+    '.gmp{padding:.3em .75em 0;text-align:right;font-family:Roboto,Arial,sans-serif;font-size:12px;font-weight:400;color:#5e5e5e;white-space:nowrap}' +
     '.locate-row{flex-basis:100%}' +
     'button.locate{display:inline-flex;align-items:center;gap:.35em;padding:.15em 0;background:none;border:0;border-radius:0;color:var(--accent);' +
     'font-family:inherit;font-size:.9em;font-weight:600;text-transform:none;letter-spacing:normal;text-decoration:underline;text-underline-offset:2px}' +
@@ -230,6 +246,21 @@
     return svg;
   }
 
+  function xIcon() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2.5');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('d', 'M6 6l12 12M18 6L6 18');
+    svg.appendChild(path);
+    return svg;
+  }
+
   // Meters -> "about 3 miles" / "about 800 feet"
   function distance(meters) {
     var miles = meters / 1609.34;
@@ -263,14 +294,29 @@
       /^(on|true|yes|1)$/i.test(opt(host, 'locate', 'off')) &&
       'geolocation' in navigator &&
       window.isSecureContext !== false;
+    // Address suggestions while typing are on unless the page turns them off.
+    var suggestOn = !/^(off|false|no|0)$/i.test(opt(host, 'suggest', 'on'));
+    var listId = uid + '-list';
     var input = el('input', { id: uid, type: 'text', name: 'address', autocomplete: 'street-address', placeholder: 'e.g. 200 W 24th St, Cheyenne', required: '' });
-    var button = el('button', { type: 'submit', text: 'Find my legislators' });
+    var clearBtn = el('button', { type: 'button', class: 'clear', 'aria-label': 'Clear address', title: 'Clear', hidden: '' }, [xIcon()]);
+    var list = el('ul', { id: listId, class: 'list', role: 'listbox', 'aria-label': 'Address suggestions', hidden: '' });
+    if (suggestOn) {
+      // Our own list replaces the browser's autofill menu, which would cover it.
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-autocomplete', 'list');
+      input.setAttribute('aria-expanded', 'false');
+      input.setAttribute('aria-controls', listId);
+    }
+    var idleLabel = el('span', { text: 'Find my legislators' });
+    var busyLabel = el('span', { class: 'off', text: 'Searching…' });
+    var button = el('button', { type: 'submit', class: 'go' }, [idleLabel, busyLabel]);
     var locateLabel = el('span', { text: LOCATE_TEXT });
     var locateBtn = canLocate ? el('button', { type: 'button', class: 'locate' }, [pinIcon(), locateLabel]) : null;
     var status = el('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
     var form = el('form', {}, [
       el('label', { for: uid, text: 'Your home address' }),
-      input,
+      el('div', { class: 'field' }, [input, clearBtn, suggestOn ? list : null]),
       button,
       locateBtn ? el('div', { class: 'locate-row' }, [locateBtn]) : null,
     ]);
@@ -288,7 +334,8 @@
 
     function setBusy(which) {
       button.disabled = !!which;
-      button.textContent = which === 'address' ? 'Searching…' : 'Find my legislators';
+      idleLabel.className = which === 'address' ? 'off' : '';
+      busyLabel.className = which === 'address' ? '' : 'off';
       if (locateBtn) {
         locateBtn.disabled = !!which;
         locateLabel.textContent = which === 'locate' ? 'Finding your location…' : LOCATE_TEXT;
@@ -304,6 +351,7 @@
       status.textContent = '';
       if (located) {
         input.value = '';
+        syncClear();
         status.appendChild(
           el('p', { class: 'located', text: "Showing results for where you are right now. If you're not at home, enter your home address instead." }),
         );
@@ -316,6 +364,7 @@
         if (data.address) {
           // Show the address we actually used, cleaned up by Google, in the box itself.
           input.value = data.address.replace(/,\s*USA$/, '');
+          syncClear();
           // Screen readers don't notice the box changing, so say it in the announcement.
           status.appendChild(el('p', { class: 'sr', text: 'Results for ' + input.value + '.' }));
         }
@@ -360,8 +409,182 @@
         });
     }
 
+    // The "x" in the box: empties it and removes any results.
+    function syncClear() {
+      clearBtn.hidden = !input.value;
+    }
+    input.addEventListener('input', syncClear);
+    clearBtn.addEventListener('click', function () {
+      input.value = '';
+      syncClear();
+      clearTimeout(timer);
+      seq++;
+      closeList();
+      items = [];
+      lastResults = [];
+      status.textContent = '';
+      input.focus();
+    });
+
+    // ---- Address suggestions ----------------------------------------------
+    // Typing and then picking a suggestion is one Google "session", identified
+    // by a random token; picking one ends it, and the next search starts a new one.
+    function newSession() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'x'.repeat(32).replace(/x/g, function () { return ((Math.random() * 16) | 0).toString(16); });
+    }
+    var session = newSession();
+    var items = [];
+    var active = -1;
+    var timer = null;
+    var seq = 0; // ignore replies to anything but the latest keystroke
+    var seen = {}; // suggestions already fetched, so backspacing doesn't re-request
+    var suggestBroken = false;
+    var lastResults = []; // the latest suggestions from Google, narrowed as they keep typing
+
+    function closeList() {
+      list.hidden = true;
+      active = -1;
+      if (suggestOn) {
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+      }
+    }
+
+    function setActive(i) {
+      var opts = list.querySelectorAll('.opt');
+      for (var j = 0; j < opts.length; j++) opts[j].setAttribute('aria-selected', j === i ? 'true' : 'false');
+      active = i;
+      if (opts[i]) {
+        input.setAttribute('aria-activedescendant', opts[i].id);
+        if (opts[i].scrollIntoView) opts[i].scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function showList(suggestions) {
+      items = suggestions || [];
+      list.textContent = '';
+      if (!items.length) return closeList();
+      items.forEach(function (s, i) {
+        var li = el('li', { id: listId + '-' + i, class: 'opt', role: 'option', 'aria-selected': 'false' }, [
+          el('b', { text: s.main }),
+          s.secondary ? el('span', { text: s.secondary }) : null,
+        ]);
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep focus in the box
+        li.addEventListener('click', function () { choose(i); });
+        list.appendChild(li);
+      });
+      list.appendChild(el('li', { class: 'gmp', role: 'presentation' }, [el('span', { translate: 'no', text: 'Google Maps' })]));
+      list.hidden = false;
+      active = -1;
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    function choose(i) {
+      var s = items[i];
+      if (!s) return;
+      input.value = s.text;
+      syncClear();
+      closeList();
+      var token = session;
+      session = newSession();
+      seen = {};
+      lastResults = [];
+      preconnectPhotos();
+      setBusy('address');
+      lookup('placeId=' + encodeURIComponent(s.placeId) + '&session=' + encodeURIComponent(token), null);
+    }
+
+    // Abbreviations either side may use ("Rd" vs "Road"), compared spelled out.
+    var ABBR = { n: 'north', s: 'south', e: 'east', w: 'west', st: 'street', ave: 'avenue', dr: 'drive', rd: 'road', hwy: 'highway', ln: 'lane', ct: 'court', blvd: 'boulevard', pkwy: 'parkway', cir: 'circle', pl: 'place', co: 'county', mt: 'mount', ft: 'fort', trl: 'trail', ter: 'terrace', sq: 'square' };
+    function words(text) {
+      return text.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    }
+    // The suggestions already showing that still fit what's typed. Typed words
+    // must each start a word of the suggestion (the house number exactly).
+    function stillMatching(q) {
+      // The state is left out: every suggestion ends in WY, and its "w" would match "W 24th".
+      var noState = function (w) { return w !== 'wy' && w !== 'wyoming'; };
+      var typed = words(q).filter(noState);
+      return lastResults.filter(function (s) {
+        var have = words(s.text).filter(noState);
+        return typed.every(function (t, i) {
+          return have.some(function (h, j) {
+            if (i === 0 && j === 0) return h === t; // house number
+            var hf = ABBR[h] || h;
+            return hf.indexOf(t) === 0 || hf.indexOf(ABBR[t] || t) === 0;
+          });
+        });
+      });
+    }
+
+    function looksLikeAddress(q) {
+      var m = q.match(/^\d+[a-z]?\s+(.*)$/i);
+      return !!m && (m[1].match(/[a-z]/gi) || []).length >= 3;
+    }
+
+    function fetchSuggestions(q) {
+      if (seen[q]) return showList((lastResults = seen[q]));
+      var mine = ++seq;
+      fetch(API_BASE + '/api/suggest?q=' + encodeURIComponent(q) + '&session=' + encodeURIComponent(session))
+        .then(function (res) {
+          if (res.status === 403 || res.status >= 500) suggestBroken = true; // stop asking; typing still works
+          return res.ok ? res.json() : null;
+        })
+        .then(function (data) {
+          if (!data || mine !== seq) return;
+          seen[q] = data.suggestions;
+          lastResults = data.suggestions || [];
+          if ((root.activeElement || document.activeElement) === input) showList(data.suggestions);
+        })
+        .catch(function () {});
+    }
+
+    if (suggestOn) {
+      input.addEventListener('input', function () {
+        clearTimeout(timer);
+        var q = input.value.trim();
+        // Google bills most keystrokes, so only ask once it looks like a street
+        // address (a house number, then at least 3 letters of the street) and
+        // the visitor pauses typing.
+        if (suggestBroken || !looksLikeAddress(q)) {
+          seq++;
+          return closeList();
+        }
+        // Still typing one of the addresses already suggested: narrow the list
+        // instead of asking Google again.
+        var narrowed = stillMatching(q);
+        if (narrowed.length) {
+          seq++;
+          return showList(narrowed);
+        }
+        timer = setTimeout(function () { fetchSuggestions(q); }, 400);
+      });
+      input.addEventListener('keydown', function (e) {
+        var n = items.length;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (!n) return;
+          e.preventDefault();
+          if (list.hidden) showList(items);
+          setActive(e.key === 'ArrowDown' ? (active + 1) % n : active <= 0 ? n - 1 : active - 1);
+        } else if (e.key === 'Enter' && !list.hidden && active >= 0) {
+          e.preventDefault();
+          choose(active);
+        } else if (e.key === 'Escape' && !list.hidden) {
+          e.preventDefault();
+          closeList();
+        }
+      });
+      input.addEventListener('blur', closeList);
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      clearTimeout(timer);
+      seq++;
+      closeList();
+      session = newSession(); // a typed search ends this round of suggestions
+      lastResults = [];
       var address = input.value.trim();
       if (!address) return;
       setBusy('address');
