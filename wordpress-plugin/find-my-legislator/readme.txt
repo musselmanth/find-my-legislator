@@ -1,7 +1,7 @@
 === Find My Legislator ===
 Requires at least: 5.8
 Tested up to: 6.9
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 
 Visitors type their address to see their Wyoming House and Senate legislators.
@@ -19,7 +19,8 @@ text goes:
 
 [find_my_legislator]
 
-In Beaver Builder, put the shortcode in an HTML module.
+In a page builder (such as Beaver Builder, Elementor or Divi), paste it into the builder's Shortcode element, or its HTML
+or Code element.
 
 Site-wide settings (heading, intro, button text, collapsible layout, suggestions, "Use my current location",
 link color, button style) are under Settings > Find My Legislator, with a
@@ -48,6 +49,9 @@ Legislator names, photos and links come from the Wyoming Legislature
 seated. District boundaries are the official US Census Bureau maps.
 
 == Changelog ==
+
+= 1.4.1 =
+* Instructions now cover any page builder (such as Beaver Builder, Elementor or Divi), using its Shortcode, HTML or Code element.
 
 = 1.4.0 =
 * Site-wide defaults under Settings > Find My Legislator, with a preview.

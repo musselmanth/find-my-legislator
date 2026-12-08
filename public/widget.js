@@ -210,8 +210,8 @@
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   }
 
-  // Copy the style of the site's own buttons (Beaver Builder, WordPress button
-  // block, Elementor) so the widget's button matches. Its color also becomes
+  // Copy the style of the site's own buttons (WordPress button block and common
+  // page builders) so the widget's button matches. Its color also becomes
   // the accent for links and focus rings. Turn off with data-match-site="off".
   var SITE_BUTTONS = '.fl-button, .wp-block-button__link, .elementor-button';
   function siteButtonStyle(host) {

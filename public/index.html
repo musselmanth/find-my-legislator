@@ -15,9 +15,20 @@
     h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
     p { margin: 0 0 .9rem; }
     .lede { font-size: 1.1rem; color: var(--muted); margin-bottom: 1.75rem; }
-    .access { margin: 2rem 0 0; padding: 1.1rem 1.25rem; border: 1px solid #c9d8e8; border-left: 5px solid var(--accent); border-radius: 8px; background: #f2f7fc; }
-    .access h2 { margin: 0 0 .4rem; padding: 0; border: 0; font-size: 1.15rem; }
+    .access { margin: 0 0 1.75rem; padding: 1rem 1.25rem; border: 1px solid #e8c77a; border-left: 6px solid #d99a00; border-radius: 8px; background: #fff8e6; }
+    .access h2 { margin: 0 0 .35rem; padding: 0; border: 0; font-size: 1.1rem; }
+    .access p { margin: 0 0 .5rem; }
     .access p:last-child { margin: 0; }
+    .access .email { font-size: 1.05em; }
+    .download { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; margin-top: .85rem; padding-top: .85rem; border-top: 1px solid #ecd9a8; }
+    .download a.button { display: inline-flex; align-items: center; gap: .45em; padding: .55em 1.1em; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 700; }
+    .download a.button:hover { filter: brightness(1.12); }
+    .download a.button svg { width: 1.1em; height: 1.1em; }
+    .download .meta { font-size: .88rem; color: var(--muted); }
+    .install { flex-basis: 100%; margin: .2rem 0 0; }
+    .install h3 { margin: .2rem 0 .3rem; font-size: .95rem; }
+    .install ol { margin: 0 0 .4rem; font-size: .93rem; }
+    .install p { font-size: .88rem; color: var(--muted); }
     a { color: var(--accent); font-weight: 600; }
     code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
     code { background: var(--soft); padding: .1em .35em; border-radius: 4px; }
@@ -67,6 +78,31 @@
   <h1>Find My Wyoming Legislator</h1>
   <p class="lede">A lookup you can add to any web page. Visitors enter their home address and see their Wyoming House and Senate legislators, with photos and links to their official profiles.</p>
 
+  <section class="access" aria-labelledby="access-title">
+    <h2 id="access-title">Approved websites only</h2>
+    <p>The lookup only works on websites that have been approved to use it. On any other site it shows an error instead of results.</p>
+    <p id="access-ask">To get your website approved, email <a id="contact" class="email"></a> with your website's address.</p>
+    <div class="download" id="download" hidden>
+      <a class="button" id="download-link" download>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
+        Download the WordPress plugin
+      </a>
+      <span class="meta" id="download-meta"></span>
+      <div class="install">
+        <h3>Installing it</h3>
+        <ol>
+          <li>Download the plugin. Keep it as a <strong>.zip</strong> file; don't unzip it.</li>
+          <li>In WordPress, go to <strong>Plugins → Add New Plugin</strong> and click <strong>Upload Plugin</strong> at the top.</li>
+          <li>Choose the zip file, click <strong>Install Now</strong>, then <strong>Activate Plugin</strong>.</li>
+          <li>Optional: set the heading, button text and other options for your whole site under <strong>Settings → Find My Legislator</strong>.</li>
+          <li>Add it to a page: paste <code>[find_my_legislator]</code> where you want it, or in the block editor, add the <strong>Find My Legislator</strong> block. More below.</li>
+        </ol>
+        <p><strong>Updating:</strong> upload the new zip the same way and choose <strong>Replace current with uploaded</strong>. Your settings and pages stay as they are.</p>
+        <p><strong>Got a folder instead of a zip?</strong> Some browsers, like Safari on a Mac, unzip downloads automatically. Right-click the folder and choose <strong>Compress</strong> to turn it back into a zip.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- Starts with a placeholder so the widget never draws itself at the script tag instead. -->
   <div id="preview"><div data-find-my-legislator></div></div>
 
@@ -111,7 +147,7 @@
     </div>
     <div class="output" role="tabpanel" id="panel-wp" aria-labelledby="tab-wp">
       <pre><code id="out-wp"></code></pre>
-      <p>Needs the Find My Legislator plugin. Paste it into a Beaver Builder <strong>HTML</strong> module, or on its own line in the Classic Editor. Settings you leave unchanged follow the plugin's site settings (<strong>Settings → Find My Legislator</strong>).</p>
+      <p>Needs the Find My Legislator plugin. Paste it into your page builder's <strong>Shortcode</strong> or <strong>HTML</strong> element, or on its own line in the Classic Editor. Settings you leave unchanged follow the plugin's site settings (<strong>Settings → Find My Legislator</strong>).</p>
       <div class="copy-row"><button type="button" class="copy" data-target="out-wp">Copy shortcode</button><span class="copied" aria-live="polite"></span> <button type="button" class="reset">Reset settings</button></div>
     </div>
     <div class="output" role="tabpanel" id="panel-js" aria-labelledby="tab-js" hidden>
@@ -121,17 +157,12 @@
     </div>
   </section>
 
-  <section class="access" id="access" hidden>
-    <h2>Request access</h2>
-    <p>The lookup only works on websites that have been approved to use it. To add it to your site, or to get the WordPress plugin, email <a id="contact"></a> with your website's address.</p>
-  </section>
-
   <h2>Adding it to a page</h2>
 
   <h3>WordPress, with the plugin</h3>
-  <p>Once the Find My Legislator plugin is installed and activated:</p>
+  <p>Download and install the plugin using the steps at the top of this page. Once it's activated:</p>
   <ul>
-    <li><strong>Beaver Builder:</strong> drag an <strong>HTML</strong> module onto the page and paste the shortcode into it. The lookup may look blank inside the Beaver Builder editor; it appears on the published page.</li>
+    <li><strong>Page builders</strong> (Beaver Builder, Elementor, Divi and others): add the builder's <strong>Shortcode</strong> element, or its <strong>HTML</strong> or <strong>Code</strong> element, and paste the shortcode into it. Some builders show it blank while you edit; it appears on the published page.</li>
     <li><strong>Classic Editor:</strong> paste the shortcode on its own line.</li>
     <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
     <li><strong>Site-wide settings:</strong> go to <strong>Settings → Find My Legislator</strong> to set defaults for every lookup on your site.</li>
@@ -168,7 +199,7 @@
   <pre><code id="snippet-multi"></code></pre>
 
   <h3>Size and spacing</h3>
-  <p>The lookup fills the width of whatever it's placed in and adds no space around itself, so your page layout controls spacing. In Beaver Builder, adjust the module's <strong>Margins</strong> on its <strong>Advanced</strong> tab.</p>
+  <p>The lookup fills the width of whatever it's placed in and adds no space around itself, so your page layout controls spacing. To change the space around it, adjust the margin or padding of the element or block it's in.</p>
 
   <footer>
     <p>Legislator names, photos and profile links come from the Wyoming Legislature (<a href="https://www.wyoleg.gov">wyoleg.gov</a>) and update daily, including when a new legislature takes office. District boundaries are the official US Census Bureau maps. Typed addresses are sent to Google to find their location. This tool doesn't save addresses or device locations.</p>
@@ -310,11 +341,21 @@
     update();
 
     fetch('/api/info').then(function (r) { return r.json(); }).then(function (info) {
-      if (!info || !info.contactEmail) return;
+      if (!info || !info.contactEmail) {
+        $('access-ask').textContent = "To get your website approved, contact whoever runs this lookup.";
+        return;
+      }
       var a = $('contact');
       a.textContent = info.contactEmail;
-      a.href = 'mailto:' + info.contactEmail + '?subject=' + encodeURIComponent('Find My Legislator access');
-      $('access').hidden = false;
+      a.href = 'mailto:' + info.contactEmail + '?subject=' + encodeURIComponent('Find My Legislator access') +
+        '&body=' + encodeURIComponent('Please approve this website for the Find My Legislator lookup:\n\n');
+    }).catch(function () {});
+    // The plugin download, published by `npm run deploy` (see scripts/package-plugin.mjs).
+    fetch('/downloads/plugin.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+      if (!p || !p.file) return;
+      $('download-link').href = p.file;
+      $('download-meta').textContent = 'Version ' + p.version + ' · ' + Math.max(1, Math.round(p.bytes / 1024)) + ' KB · works once your website is approved';
+      $('download').hidden = false;
     }).catch(function () {});
     fetch('/api/roster').then(function (r) { return r.json(); }).then(function (r) {
       if (r && r.year) $('roster').textContent =

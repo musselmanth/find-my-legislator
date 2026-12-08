@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Find My Legislator
  * Plugin URI:        __HOME_URL__
- * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or type the shortcode [find_my_legislator] (in Beaver Builder, put it in an HTML module). Set site-wide defaults under Settings → Find My Legislator, or per placement: title="…", intro="…", button="…", collapsible="on", collapsed="off", locate="on", suggest="off", accent="#262262", match-site="off". Click "View details" for full instructions.
- * Version:           1.4.0
+ * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or paste the shortcode [find_my_legislator] (in a page builder such as Beaver Builder or Elementor, into its Shortcode or HTML element). Set site-wide defaults under Settings → Find My Legislator, or per placement: title="…", intro="…", button="…", collapsible="on", collapsed="off", locate="on", suggest="off", accent="#262262", match-site="off". Click "View details" for full instructions.
+ * Version:           1.4.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Tom Musselman
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( ! defined( 'FML_WIDGET_URL' ) ) {
 	define( 'FML_WIDGET_URL', '__WIDGET_URL__' );
 }
-define( 'FML_VERSION', '1.4.0' );
+define( 'FML_VERSION', '1.4.1' );
 define( 'FML_SLUG', 'find-my-legislator' );
 define( 'FML_HOME', '__HOME_URL__' );
 define( 'FML_OPTION', 'fml_settings' );
@@ -334,7 +334,7 @@ function fml_details_sections() {
 <p>Legislator information comes from the Wyoming Legislature and updates daily, including when a new legislature takes office. District boundaries are the official US Census Bureau maps. The button automatically copies the style of the buttons already on your site.</p>
 <h3>Adding it to a page</h3>
 <ul>
-<li><strong>Beaver Builder:</strong> drag an <strong>HTML</strong> module onto the page and type <code>[find_my_legislator]</code> in it. It may look blank inside the Beaver Builder editor; it appears on the published page.</li>
+<li><strong>Page builders</strong> (Beaver Builder, Elementor, Divi and others): add the builder's <strong>Shortcode</strong> element, or its <strong>HTML</strong> or <strong>Code</strong> element, and paste <code>[find_my_legislator]</code> into it. Some builders show it blank while you edit; it appears on the published page.</li>
 <li><strong>Classic Editor:</strong> type <code>[find_my_legislator]</code> on its own line.</li>
 <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
 </ul>
@@ -369,10 +369,10 @@ HTML;
 	$faq = <<<'HTML'
 <h4>The page shows the text [find_my_legislator] instead of the lookup.</h4>
 <p>The plugin isn't active. Go to <strong>Plugins &rarr; Installed Plugins</strong> and click <strong>Activate</strong> under Find My Legislator. Also check the spelling: underscores and square brackets.</p>
-<h4>The lookup is blank in the Beaver Builder editor.</h4>
+<h4>The lookup is blank while I'm editing the page.</h4>
 <p>That's normal. Preview the page, or view it after publishing.</p>
 <h4>There's too much space above or below it.</h4>
-<p>The lookup adds no space around itself. In Beaver Builder, open the module's <strong>Advanced</strong> tab and lower its top and bottom <strong>Margins</strong>.</p>
+<p>The lookup adds no space around itself. The space comes from the element or block it's in: lower that element's top and bottom margin or padding in your editor's spacing settings.</p>
 <h4>A visitor's address isn't found.</h4>
 <p>It needs a full Wyoming street address with the house number and town, such as <code>200 W 24th St, Cheyenne</code>.</p>
 <h4>Is "Use my current location" accurate?</h4>
@@ -384,6 +384,8 @@ HTML;
 HTML;
 
 	$changelog = <<<'HTML'
+<h4>1.4.1</h4>
+<ul><li>Instructions now cover any page builder (such as Beaver Builder, Elementor or Divi), using its Shortcode, HTML or Code element.</li></ul>
 <h4>1.4.0</h4>
 <ul><li>Site-wide defaults under <strong>Settings &rarr; Find My Legislator</strong>, with a preview.</li><li>Change the search button's text (<code>button="…"</code>).</li><li>A collapsible layout that opens with a + (<code>collapsible="on"</code>), starting closed or open (<code>collapsed="off"</code>).</li><li>Block settings can now follow the site defaults or turn an option on or off for one block.</li></ul>
 <h4>1.3.0</h4>

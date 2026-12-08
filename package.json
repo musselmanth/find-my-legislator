@@ -6,7 +6,7 @@
   "description": "Address lookup for Wyoming House and Senate legislators, embeddable on any WordPress page.",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "node scripts/package-plugin.mjs --site && wrangler deploy",
     "test": "node --test",
     "build:districts": "node scripts/build-districts.mjs",
     "package-plugin": "node scripts/package-plugin.mjs"

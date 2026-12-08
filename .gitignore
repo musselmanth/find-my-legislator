@@ -2,3 +2,6 @@ node_modules/
 dist/
 .wrangler/
 .dev.vars
+# This deployment's plugin settings, and the zip built from them for the demo page
+plugin.config.json
+public/downloads/

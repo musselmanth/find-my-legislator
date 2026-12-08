@@ -2,7 +2,7 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "find-my-legislator/lookup",
-	"version": "1.4.0",
+	"version": "1.4.1",
 	"title": "Find My Legislator",
 	"category": "widgets",
 	"icon": "groups",

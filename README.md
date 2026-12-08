@@ -38,8 +38,8 @@ shortcode.
   - Vague or partial matches are flagged to the visitor.
   - The cleaned-up address Google matched is shown in the input box.
 - **Fits the host site.**
-  - The widget's button copies the style of the site's own buttons (Beaver Builder,
-    WordPress button block, Elementor).
+  - The widget's button copies the style of the site's own buttons (the WordPress
+    button block and common page builders).
   - Its Shadow DOM keeps theme CSS from breaking it.
   - It fills its container with no outer margin.
 - **Protects your Google key.**
@@ -78,10 +78,17 @@ powers the address suggestions; without it, typed searches still work.
    | `npx wrangler secret put CONTACT_EMAIL` | Optional. Shown on the demo page as the address for requesting access |
 8. **Check it:** open your Worker's address. The demo page should load, and the legislator
    list loads on the first search.
-9. **Build the WordPress plugin** (optional):
-   `npm run package-plugin -- https://your-worker-address you@example.org`
-   This writes `dist/find-my-legislator-<version>.zip` with your Worker's address and contact email
-   built in.
+9. **Offer the WordPress plugin** (optional): copy `plugin.config.example.json` to
+   `plugin.config.json` and fill in your Worker's address and contact email. Git
+   ignores that file. From then on, every `npm run deploy` builds
+   `find-my-legislator-<version>.zip` with those built in, and the demo page shows a
+   download button with install steps. Cloudflare only uploads the zip when the plugin
+   has actually changed. Without the file, deploys skip the plugin, and the demo page
+   has no download.
+
+   To build a zip without deploying: `npm run package-plugin -- --site`, or
+   `npm run package-plugin -- https://your-worker-address you@example.org` for one in
+   `dist/` only.
 
 ### Allowing a website
 
@@ -99,7 +106,8 @@ that domain too.
 **WordPress.** Install the plugin zip: **Plugins → Add New Plugin → Upload Plugin**, then
 **Activate**. Then:
 
-- **Beaver Builder:** put `[find_my_legislator]` in an **HTML** module.
+- **Page builders** (Beaver Builder, Elementor, Divi and others): paste `[find_my_legislator]` into the builder's **Shortcode**, **HTML** or
+  **Code** element.
 - **Classic Editor:** type `[find_my_legislator]` on its own line.
 - **Block editor:** add the **Find My Legislator** block.
 
