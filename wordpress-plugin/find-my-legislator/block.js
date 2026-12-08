@@ -1,5 +1,6 @@
 // Editor side of the "Find My Legislator" block. Plain JavaScript, so no build step.
 // In the editor it shows a preview box; the real widget appears on the published page.
+// Settings left alone follow the site's defaults (Settings → Find My Legislator).
 ( function ( blocks, element, blockEditor, components ) {
 	var el = element.createElement;
 	var useBlockProps = blockEditor.useBlockProps;
@@ -7,14 +8,57 @@
 	var PanelBody = components.PanelBody;
 	var TextControl = components.TextControl;
 	var TextareaControl = components.TextareaControl;
-	var ToggleControl = components.ToggleControl;
+	var SelectControl = components.SelectControl;
 
-	var DEFAULT_TITLE = 'Find your Wyoming legislators';
-	var DEFAULT_INTRO = 'Enter your home address to see who represents you in the Wyoming House and Senate.';
+	// The site's defaults, provided by the plugin (see fml_block_editor_defaults).
+	var site = window.fmlDefaults || {
+		title: 'Find your Wyoming legislators',
+		intro: 'Enter your home address to see who represents you in the Wyoming House and Senate.',
+		locate: false,
+		button: 'Find my legislators',
+		suggest: true,
+		collapsible: false,
+		collapsed: true,
+	};
+
+	// "" = follow the site setting, "on", or "off". Blocks saved by version 1.3
+	// stored on/off switches in `locate` and `suggest` instead.
+	function mode( a, name ) {
+		if ( a[ name + 'Mode' ] ) return a[ name + 'Mode' ];
+		if ( name === 'locate' && a.locate ) return 'on';
+		if ( name === 'suggest' && a.suggest === false ) return 'off';
+		return '';
+	}
+	function choice( label, help, name, props ) {
+		return el( SelectControl, {
+			label: label,
+			help: help,
+			value: mode( props.attributes, name ),
+			options: [
+				{ label: 'Site setting (' + ( site[ name ] ? 'on' : 'off' ) + ')', value: '' },
+				{ label: 'On', value: 'on' },
+				{ label: 'Off', value: 'off' },
+			],
+			onChange: function ( v ) {
+				var change = {};
+				change[ name + 'Mode' ] = v;
+				if ( name === 'locate' || name === 'suggest' ) change[ name ] = name === 'suggest'; // clear the 1.3 switch
+				props.setAttributes( change );
+			},
+		} );
+	}
+
+	// Whether an option is on for this block, after applying the site setting.
+	function on( a, name ) {
+		return ( mode( a, name ) || ( site[ name ] ? 'on' : 'off' ) ) === 'on';
+	}
 
 	blocks.registerBlockType( 'find-my-legislator/lookup', {
 		edit: function ( props ) {
 			var a = props.attributes;
+			var title = a.title || site.title;
+			var intro = a.intro || site.intro;
+			var accent = site.accent || '#1f4e79';
 			return el(
 				'div',
 				useBlockProps( {
@@ -28,43 +72,48 @@
 						{ title: 'Text' },
 						el( TextControl, {
 							label: 'Heading',
-							help: 'Leave empty to use: ' + DEFAULT_TITLE,
+							help: site.title ? 'Leave empty to use the site setting: ' + site.title : 'Leave empty to use the site setting (no heading).',
 							value: a.title,
 							onChange: function ( v ) { props.setAttributes( { title: v } ); },
 						} ),
 						el( TextareaControl, {
 							label: 'Intro text',
-							help: 'Leave empty to use the standard sentence.',
+							help: 'Leave empty to use the site setting.',
 							value: a.intro,
 							onChange: function ( v ) { props.setAttributes( { intro: v } ); },
+						} ),
+						el( TextControl, {
+							label: 'Button text',
+							help: 'Leave empty to use the site setting: ' + ( site.button || 'Find my legislators' ),
+							value: a.button,
+							onChange: function ( v ) { props.setAttributes( { button: v } ); },
 						} )
 					),
 					el(
 						PanelBody,
 						{ title: 'Options' },
-						el( ToggleControl, {
-							label: 'Show "Use my current location"',
-							help: "Lets visitors look up their legislators using their device's location instead of typing an address.",
-							checked: !! a.locate,
-							onChange: function ( v ) { props.setAttributes( { locate: v } ); },
-						} ),
-						el( ToggleControl, {
-							label: 'Suggest addresses while typing',
-							help: 'Shows matching Wyoming addresses as visitors type.',
-							checked: a.suggest !== false,
-							onChange: function ( v ) { props.setAttributes( { suggest: v } ); },
-						} )
+						choice( 'Collapsible', 'The heading and intro become a bar with a + that opens and closes the lookup.', 'collapsible', props ),
+						on( a, 'collapsible' ) ? choice( 'Start collapsed', 'Otherwise it starts open.', 'collapsed', props ) : null,
+						choice( 'Address suggestions', 'Suggests matching Wyoming addresses as visitors type.', 'suggest', props ),
+						choice( '"Use my current location"', "Lets visitors use their device's location instead of typing an address.", 'locate', props ),
+						el( 'p', { style: { color: '#757575' } }, 'Change the site settings under Settings → Find My Legislator.' )
 					)
 				),
-				el( 'strong', { style: { fontSize: '1.2em' } }, a.title || DEFAULT_TITLE ),
-				el( 'p', { style: { margin: '.3em 0 .8em' } }, a.intro || DEFAULT_INTRO ),
+				on( a, 'collapsible' )
+					? el( 'p', { style: { margin: '0 0 .6em', color: '#757575', fontSize: '.85em' } },
+						'Collapsible on the page: heading and intro with a +, starting ' + ( on( a, 'collapsed' ) ? 'closed.' : 'open.' ) )
+					: null,
+				title ? el( 'strong', { style: { fontSize: '1.2em' } }, title ) : null,
+				intro ? el( 'p', { style: { margin: '.3em 0 .8em' } }, intro ) : null,
 				el(
 					'div',
 					{ style: { display: 'flex', gap: '.5em' } },
 					el( 'div', { style: { flex: 1, border: '1px solid #8c8f94', borderRadius: '6px', padding: '.6em', color: '#757575' } }, 'Your home address' ),
-					el( 'div', { style: { background: '#1f4e79', color: '#fff', borderRadius: '6px', padding: '.6em 1.2em', fontWeight: 700 } }, 'Find my legislators' )
+					el( 'div', { style: { background: accent, color: '#fff', borderRadius: '6px', padding: '.6em 1.2em', fontWeight: 700 } }, a.button || site.button || 'Find my legislators' )
 				),
-				a.locate ? el( 'p', { style: { margin: '.5em 0 0', color: '#1f4e79', fontWeight: 600, textDecoration: 'underline' } }, 'Use my current location' ) : null,
+				( mode( a, 'locate' ) || ( site.locate ? 'on' : 'off' ) ) === 'on'
+					? el( 'p', { style: { margin: '.5em 0 0', color: accent, fontWeight: 600, textDecoration: 'underline' } }, 'Use my current location' )
+					: null,
 				el( 'p', { style: { fontSize: '.85em', color: '#757575', margin: '.8em 0 0' } }, 'Preview: the working address lookup appears on the published page.' )
 			);
 		},

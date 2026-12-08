@@ -15,14 +15,13 @@
     h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
     p { margin: 0 0 .9rem; }
     .lede { font-size: 1.1rem; color: var(--muted); margin-bottom: 1.75rem; }
-    .demo-note { font-size: .9rem; color: var(--muted); margin-top: .6rem; }
     .access { margin: 2rem 0 0; padding: 1.1rem 1.25rem; border: 1px solid #c9d8e8; border-left: 5px solid var(--accent); border-radius: 8px; background: #f2f7fc; }
     .access h2 { margin: 0 0 .4rem; padding: 0; border: 0; font-size: 1.15rem; }
     .access p:last-child { margin: 0; }
     a { color: var(--accent); font-weight: 600; }
     code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
     code { background: var(--soft); padding: .1em .35em; border-radius: 4px; }
-    pre { background: var(--soft); border: 1px solid var(--line); padding: .85em 1em; border-radius: 6px; overflow-x: auto; margin: 0 0 1rem; }
+    pre { background: var(--soft); border: 1px solid var(--line); padding: .85em 1em; border-radius: 6px; overflow-x: auto; margin: 0 0 1rem; white-space: pre-wrap; word-break: break-word; }
     pre code { background: none; padding: 0; }
     ol, ul { padding-left: 1.3rem; margin: 0 0 1rem; }
     li { margin: .25rem 0; }
@@ -32,6 +31,35 @@
     td code { white-space: nowrap; }
     .table-wrap { overflow-x: auto; }
     footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+
+    /* Settings builder */
+    .builder { margin-top: 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); padding: 1.1rem 1.25rem 1.25rem; }
+    .builder h2 { margin: 0 0 .2rem; padding: 0; border: 0; font-size: 1.15rem; }
+    .builder > p { color: var(--muted); font-size: .93rem; }
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .9rem 1.25rem; margin: 1rem 0 0; }
+    .field label.name { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
+    .field input[type=text] { width: 100%; font: inherit; font-size: .95rem; padding: .45em .6em; border: 1px solid #b8c0ca; border-radius: 6px; background: #fff; }
+    .field input[type=text]:disabled { background: #eceff3; color: #8a929c; }
+    .field .sub { display: flex; align-items: center; gap: .4em; font-size: .85rem; color: var(--muted); margin-top: .3rem; }
+    .checks { display: grid; gap: .45rem; align-content: start; }
+    .checks label { display: flex; gap: .5em; align-items: flex-start; font-size: .93rem; }
+    .checks input { margin-top: .3em; }
+    .checks .nested { margin-left: 1.6em; }
+    .checks .nested.off { opacity: .45; }
+    .color { display: flex; align-items: center; gap: .6em; }
+    .color input[type=color] { width: 2.6em; height: 2em; padding: 0; border: 1px solid #b8c0ca; border-radius: 6px; background: #fff; }
+    .color input[type=color]:disabled { opacity: .4; }
+    .tabs { display: flex; gap: .3rem; margin: 1.25rem 0 0; border-bottom: 1px solid var(--line); }
+    .tabs button { font: inherit; font-size: .9rem; font-weight: 600; padding: .45em .9em; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
+    .tabs button[aria-selected=true] { background: #fff; color: var(--ink); border-color: var(--line); }
+    .output { background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: .85rem 1rem 1rem; }
+    .output pre { margin: 0 0 .7rem; background: var(--soft); }
+    .output p { font-size: .88rem; color: var(--muted); margin: 0 0 .7rem; }
+    .copy-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+    .copy { font: inherit; font-weight: 700; font-size: .93rem; padding: .5em 1.1em; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+    .copy:hover { filter: brightness(1.12); }
+    .copied { font-size: .88rem; color: #1b6e3a; font-weight: 600; }
+    .reset { font: inherit; font-size: .85rem; background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 0; }
   </style>
 </head>
 <body>
@@ -39,8 +67,59 @@
   <h1>Find My Wyoming Legislator</h1>
   <p class="lede">A lookup you can add to any web page. Visitors enter their home address and see their Wyoming House and Senate legislators, with photos and links to their official profiles.</p>
 
-  <div data-find-my-legislator data-locate="on"></div>
-  <p class="demo-note">The "Use my current location" option is turned on in this demo. It's off unless you turn it on.</p>
+  <!-- Starts with a placeholder so the widget never draws itself at the script tag instead. -->
+  <div id="preview"><div data-find-my-legislator></div></div>
+
+  <section class="builder" aria-labelledby="builder-title">
+    <h2 id="builder-title">Customize it</h2>
+    <p>Change the settings and the lookup above updates. Then copy the code for your site below.</p>
+
+    <form id="settings" class="fields" onsubmit="return false">
+      <div class="field">
+        <label class="name" for="s-title">Heading</label>
+        <input type="text" id="s-title" data-default="Find your Wyoming legislators" value="Find your Wyoming legislators">
+        <label class="sub"><input type="checkbox" id="s-title-hide"> No heading</label>
+      </div>
+      <div class="field">
+        <label class="name" for="s-intro">Intro sentence</label>
+        <input type="text" id="s-intro" data-default="Enter your home address to see who represents you in the Wyoming House and Senate." value="Enter your home address to see who represents you in the Wyoming House and Senate.">
+        <label class="sub"><input type="checkbox" id="s-intro-hide"> No intro sentence</label>
+      </div>
+      <div class="field">
+        <label class="name" for="s-button">Button text</label>
+        <input type="text" id="s-button" data-default="Find my legislators" value="Find my legislators">
+      </div>
+      <div class="field">
+        <span class="name" style="display:block;font-weight:600;font-size:.9rem;margin-bottom:.25rem">Link color</span>
+        <div class="color">
+          <input type="color" id="s-accent" value="#1f4e79" disabled aria-label="Link color">
+          <label class="sub" style="margin:0"><input type="checkbox" id="s-accent-auto" checked> Match my site's buttons</label>
+        </div>
+      </div>
+      <div class="field checks" style="grid-column: 1 / -1">
+        <label><input type="checkbox" id="s-collapsible"> Collapsible: the heading and intro become a bar with a + that opens and closes the lookup</label>
+        <label class="nested" id="s-collapsed-row"><input type="checkbox" id="s-collapsed" checked> Start collapsed (otherwise it starts open)</label>
+        <label><input type="checkbox" id="s-suggest" checked> Suggest addresses while visitors type</label>
+        <label><input type="checkbox" id="s-locate"> Show "Use my current location"</label>
+        <label><input type="checkbox" id="s-match" checked> Make the button match my site's buttons</label>
+      </div>
+    </form>
+
+    <div class="tabs" role="tablist" aria-label="Code for">
+      <button type="button" role="tab" id="tab-wp" aria-controls="panel-wp" aria-selected="true">WordPress shortcode</button>
+      <button type="button" role="tab" id="tab-js" aria-controls="panel-js" aria-selected="false" tabindex="-1">Any website (script tag)</button>
+    </div>
+    <div class="output" role="tabpanel" id="panel-wp" aria-labelledby="tab-wp">
+      <pre><code id="out-wp"></code></pre>
+      <p>Needs the Find My Legislator plugin. Paste it into a Beaver Builder <strong>HTML</strong> module, or on its own line in the Classic Editor. Settings you leave unchanged follow the plugin's site settings (<strong>Settings → Find My Legislator</strong>).</p>
+      <div class="copy-row"><button type="button" class="copy" data-target="out-wp">Copy shortcode</button><span class="copied" aria-live="polite"></span> <button type="button" class="reset">Reset settings</button></div>
+    </div>
+    <div class="output" role="tabpanel" id="panel-js" aria-labelledby="tab-js" hidden>
+      <pre><code id="out-js"></code></pre>
+      <p>Paste it into your page's HTML where you want the lookup to appear.</p>
+      <div class="copy-row"><button type="button" class="copy" data-target="out-js">Copy code</button><span class="copied" aria-live="polite"></span> <button type="button" class="reset">Reset settings</button></div>
+    </div>
+  </section>
 
   <section class="access" id="access" hidden>
     <h2>Request access</h2>
@@ -52,18 +131,18 @@
   <h3>WordPress, with the plugin</h3>
   <p>Once the Find My Legislator plugin is installed and activated:</p>
   <ul>
-    <li><strong>Beaver Builder:</strong> drag an <strong>HTML</strong> module onto the page and type <code>[find_my_legislator]</code> in it. The lookup may look blank inside the Beaver Builder editor; it appears on the published page.</li>
-    <li><strong>Classic Editor:</strong> type <code>[find_my_legislator]</code> on its own line.</li>
+    <li><strong>Beaver Builder:</strong> drag an <strong>HTML</strong> module onto the page and paste the shortcode into it. The lookup may look blank inside the Beaver Builder editor; it appears on the published page.</li>
+    <li><strong>Classic Editor:</strong> paste the shortcode on its own line.</li>
     <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
+    <li><strong>Site-wide settings:</strong> go to <strong>Settings → Find My Legislator</strong> to set defaults for every lookup on your site.</li>
   </ul>
 
   <h3>Any other website</h3>
-  <p>Paste this where you want the lookup to appear:</p>
+  <p>Paste the script tag from <strong>Customize it</strong> above where you want the lookup to appear. With no settings, it's just:</p>
   <pre><code id="snippet"></code></pre>
 
-  <h2>Customizing it</h2>
-  <p>The lookup works as-is. Its button automatically copies the style of the buttons already on your site. To change something, add settings to the shortcode, or to the script tag with <code>data-</code> in front:</p>
-
+  <h3>All settings</h3>
+  <p>For editing the code by hand. Add settings to the shortcode, or to the script tag with <code>data-</code> in front.</p>
   <div class="table-wrap">
   <table>
     <thead>
@@ -71,19 +150,18 @@
     </thead>
     <tbody>
       <tr><td><code>title="Who represents you?"</code></td><td><code>data-title="…"</code></td><td>Replaces the heading. An empty value (<code>title=""</code>) hides it.</td></tr>
-      <tr><td><code>intro="Type your address below."</code></td><td><code>data-intro="…"</code></td><td>Replaces the sentence under the heading.</td></tr>
-      <tr><td><code>locate="on"</code></td><td><code>data-locate="on"</code></td><td>Adds a "Use my current location" link, so visitors can look up their legislators from their device's location. Off by default.</td></tr>
+      <tr><td><code>intro="Type your address below."</code></td><td><code>data-intro="…"</code></td><td>Replaces the sentence under the heading. An empty value hides it.</td></tr>
+      <tr><td><code>button="Search"</code></td><td><code>data-button="Search"</code></td><td>Changes the search button's text.</td></tr>
+      <tr><td><code>collapsible="on"</code></td><td><code>data-collapsible="on"</code></td><td>Turns the heading and intro into a bar with a + that opens and closes the lookup. Starts closed.</td></tr>
+      <tr><td><code>collapsed="off"</code></td><td><code>data-collapsed="off"</code></td><td>With <code>collapsible="on"</code>, starts open instead of closed. Does nothing otherwise.</td></tr>
       <tr><td><code>suggest="off"</code></td><td><code>data-suggest="off"</code></td><td>Turns off the address suggestions that appear while visitors type.</td></tr>
+      <tr><td><code>locate="on"</code></td><td><code>data-locate="on"</code></td><td>Adds a "Use my current location" link, so visitors can look up their legislators from their device's location. Off by default.</td></tr>
       <tr><td><code>accent="#262262"</code></td><td><code>data-accent="#262262"</code></td><td>Sets the link color. Also sets the button color on pages with no other buttons.</td></tr>
       <tr><td><code>match-site="off"</code></td><td><code>data-match-site="off"</code></td><td>Stops the button from copying your site's button style.</td></tr>
     </tbody>
   </table>
   </div>
-
-  <p>For example:</p>
-  <pre><code>[find_my_legislator title="Who represents you?" locate="on"]</code></pre>
-  <pre><code id="snippet-custom"></code></pre>
-  <p>Use straight quotation marks (<code>"</code>), not curly ones (<code>“ ”</code>). In the WordPress block editor, the heading, intro and location settings are switches in the block's side panel instead.</p>
+  <p>Use straight quotation marks (<code>"</code>), not curly ones (<code>“ ”</code>).</p>
 
   <h3>More than one on a page</h3>
   <p>Put a placeholder wherever you want a lookup, each with its own settings, and load the script once:</p>
@@ -101,22 +179,145 @@
 <script>
   (function () {
     var src = location.origin + '/widget.js';
+    var $ = function (id) { return document.getElementById(id); };
+
     document.getElementById('snippet').textContent = '<script src="' + src + '" async><\/script>';
-    document.getElementById('snippet-custom').textContent =
-      '<script src="' + src + '" async\n  data-title="Who represents you?" data-locate="on"><\/script>';
-    document.getElementById('snippet-multi').textContent =
+    $('snippet-multi').textContent =
       '<div data-find-my-legislator data-title="Find your legislators"></div>\n' +
-      '<div data-find-my-legislator data-locate="on"></div>\n\n' +
+      '<div data-find-my-legislator data-collapsible="on"></div>\n\n' +
       '<script src="' + src + '" async><\/script>';
+
+    // ---- Settings builder -------------------------------------------------
+    // Each setting: its name in the shortcode/data- attribute, and how to read
+    // it from the form. Only settings that differ from the defaults go into the code.
+    function text(id, hideId) {
+      return function () {
+        if (hideId && $(hideId).checked) return '';
+        var v = $(id).value.trim();
+        return v === $(id).getAttribute('data-default') ? null : v || null;
+      };
+    }
+    function check(id, whenOn, whenOff, defaultOn) {
+      return function () {
+        var on = $(id).checked;
+        return on === defaultOn ? null : on ? whenOn : whenOff;
+      };
+    }
+    var SETTINGS = [
+      ['title', text('s-title', 's-title-hide')],
+      ['intro', text('s-intro', 's-intro-hide')],
+      ['button', text('s-button')],
+      ['collapsible', check('s-collapsible', 'on', 'off', false)],
+      // Only matters when collapsible is on.
+      ['collapsed', function () { return $('s-collapsible').checked && !$('s-collapsed').checked ? 'off' : null; }],
+      ['suggest', check('s-suggest', 'on', 'off', true)],
+      ['locate', check('s-locate', 'on', 'off', false)],
+      ['accent', function () { return $('s-accent-auto').checked ? null : $('s-accent').value; }],
+      ['match-site', check('s-match', 'on', 'off', true)],
+    ];
+
+    function current() {
+      var out = [];
+      SETTINGS.forEach(function (s) {
+        var v = s[1]();
+        if (v !== null) out.push([s[0], v]);
+      });
+      return out;
+    }
+    function quote(v) {
+      return '"' + v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"';
+    }
+
+    var previewTimer = null;
+    function update() {
+      $('s-title').disabled = $('s-title-hide').checked;
+      $('s-intro').disabled = $('s-intro-hide').checked;
+      $('s-accent').disabled = $('s-accent-auto').checked;
+      $('s-collapsed').disabled = !$('s-collapsible').checked;
+      $('s-collapsed-row').classList.toggle('off', !$('s-collapsible').checked);
+
+      var settings = current();
+      $('out-wp').textContent = '[find_my_legislator' +
+        settings.map(function (s) { return ' ' + s[0] + '=' + quote(s[1]); }).join('') + ']';
+      $('out-js').textContent = '<script src="' + src + '" async' +
+        settings.map(function (s) { return '\n  data-' + s[0] + '=' + quote(s[1]); }).join('') + '><\/script>';
+
+      // Redraw the preview (after a short pause, so typing stays smooth).
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(function () {
+        var host = document.createElement('div');
+        host.setAttribute('data-find-my-legislator', '');
+        settings.forEach(function (s) { host.setAttribute('data-' + s[0], s[1]); });
+        $('preview').replaceChildren(host);
+        if (window.FindMyLegislator) window.FindMyLegislator.mount();
+      }, 200);
+    }
+    $('settings').addEventListener('input', update);
+    $('settings').addEventListener('change', update);
+
+    // Tabs
+    var tabs = [['tab-wp', 'panel-wp'], ['tab-js', 'panel-js']];
+    function select(i) {
+      tabs.forEach(function (t, j) {
+        $(t[0]).setAttribute('aria-selected', i === j ? 'true' : 'false');
+        $(t[0]).tabIndex = i === j ? 0 : -1;
+        $(t[1]).hidden = i !== j;
+      });
+    }
+    tabs.forEach(function (t, i) {
+      $(t[0]).addEventListener('click', function () { select(i); });
+      $(t[0]).addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          var n = (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+          select(n);
+          $(tabs[n][0]).focus();
+        }
+      });
+    });
+
+    // Copy buttons
+    document.querySelectorAll('.copy').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var code = $(btn.getAttribute('data-target')).textContent;
+        var note = btn.parentNode.querySelector('.copied');
+        function done(ok) {
+          note.textContent = ok ? 'Copied!' : 'Select the code above and copy it.';
+          setTimeout(function () { note.textContent = ''; }, 2500);
+        }
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(code).then(function () { done(true); }, function () { done(false); });
+        } else {
+          var range = document.createRange();
+          range.selectNodeContents($(btn.getAttribute('data-target')));
+          var sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) {}
+          done(ok);
+        }
+      });
+    });
+
+    // Reset
+    document.querySelectorAll('.reset').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        $('settings').reset();
+        update();
+      });
+    });
+
+    update();
+
     fetch('/api/info').then(function (r) { return r.json(); }).then(function (info) {
       if (!info || !info.contactEmail) return;
-      var a = document.getElementById('contact');
+      var a = $('contact');
       a.textContent = info.contactEmail;
       a.href = 'mailto:' + info.contactEmail + '?subject=' + encodeURIComponent('Find My Legislator access');
-      document.getElementById('access').hidden = false;
+      $('access').hidden = false;
     }).catch(function () {});
     fetch('/api/roster').then(function (r) { return r.json(); }).then(function (r) {
-      if (r && r.year) document.getElementById('roster').textContent =
+      if (r && r.year) $('roster').textContent =
         'Showing the ' + r.year + ' Legislature. Last checked ' + new Date(r.checkedAt).toLocaleDateString() + '.';
     }).catch(function () {});
   })();

@@ -10,6 +10,9 @@
  * Optional attributes on the <div> (or on the <script> tag):
  *   data-title="..."     heading text (data-title="" hides it)
  *   data-intro="..."     line under the heading
+ *   data-button="..."    search button text
+ *   data-collapsible="on" heading and intro become a bar with a +/− that opens and closes the lookup
+ *   data-collapsed="off"  with data-collapsible: start open instead of closed (ignored otherwise)
  *   data-accent="#123456" link color (and button color if the page has no buttons)
  *   data-match-site="off" don't copy the style of the site's own buttons
  *   data-locate="on"      add a "Use my current location" button (off by default)
@@ -27,6 +30,7 @@
   var DEFAULTS = {
     title: 'Find your Wyoming legislators',
     intro: 'Enter your home address to see who represents you in the Wyoming House and Senate.',
+    button: 'Find my legislators',
   };
 
   var CSS =
@@ -35,6 +39,27 @@
     '.fml{max-width:var(--fml-max-width,none);margin:var(--fml-margin,0);padding:1.25em;border:1px solid rgba(0,0,0,.15);border-radius:8px;background:var(--fml-background,#fff);color:var(--fml-text,#1a1a1a);line-height:1.4}' +
     'h2{font:inherit;font-size:1.3em;font-weight:700;margin:0 0 .3em}' +
     '.intro{margin:0 0 1em;font-size:.9em}' +
+    // Collapsible: a compact header that opens the form below it.
+    '.fml.collapsible{padding:.75em 1em}' +
+    '.head{margin:0;font:inherit}' +
+    'button.toggle{display:flex;align-items:center;gap:1em;width:100%;padding:0;margin:0;background:none;border:0;border-radius:0;color:inherit;' +
+    'font:inherit;font-weight:inherit;text-align:left;text-transform:none;letter-spacing:normal;cursor:pointer}' +
+    'button.toggle:hover{filter:none}' +
+    '.titles{flex:1;min-width:0}.titles .t{display:block;font-size:1.15em;font-weight:700;line-height:1.25}' +
+    '.titles .i{display:block;font-size:.85em;margin-top:.1em;opacity:.85}' +
+    '.plus{flex:none;display:flex;align-items:center;justify-content:center;width:2em;height:2em;border-radius:50%;' +
+    'background:var(--fml-btn-bg,var(--accent));color:var(--fml-btn-color,#fff)}' +
+    '.plus svg{width:1.1em;height:1.1em}' +
+    'button.toggle:hover .plus{filter:brightness(1.12)}' +
+    '.plus .v{transform-origin:center;transform-box:fill-box;transition:transform .25s ease}' +
+    '.open .plus .v{transform:scaleY(0)}' + // + turns into −
+    '.body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .25s ease}' +
+    '.open .body{grid-template-rows:1fr}' +
+    '.inner{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s .25s}' +
+    '.open .inner{visibility:visible;transition-delay:0s}' +
+    '.settled .inner{overflow:visible}' + // once open, let the suggestion list hang below
+    '.inner>form{margin-top:.85em}' +
+    '@media (prefers-reduced-motion:reduce){.body,.plus,.inner{transition:none}}' +
     'form{display:flex;flex-wrap:wrap;gap:.5em}' +
     'label{display:block;width:100%;font-weight:600;font-size:.95em}' +
     '.field{position:relative;flex:999 1 16em;min-width:0}' +
@@ -246,6 +271,25 @@
     return svg;
   }
 
+  function plusIcon() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2.5');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('d', 'M5 12h14');
+    svg.appendChild(path);
+    var v = path.cloneNode(); // the vertical stroke, which shrinks away when open
+    v.setAttribute('d', 'M12 5v14');
+    v.setAttribute('class', 'v');
+    svg.appendChild(v);
+    return svg;
+  }
+
   function xIcon() {
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
@@ -308,7 +352,7 @@
       input.setAttribute('aria-expanded', 'false');
       input.setAttribute('aria-controls', listId);
     }
-    var idleLabel = el('span', { text: 'Find my legislators' });
+    var idleLabel = el('span', { text: opt(host, 'button', '').trim() || DEFAULTS.button });
     var busyLabel = el('span', { class: 'off', text: 'Searching…' });
     var button = el('button', { type: 'submit', class: 'go' }, [idleLabel, busyLabel]);
     var locateLabel = el('span', { text: LOCATE_TEXT });
@@ -323,14 +367,49 @@
 
     input.addEventListener('focus', preconnectPhotos);
     root.appendChild(el('style', { text: CSS }));
-    root.appendChild(
-      el('section', { class: 'fml', 'aria-label': title || DEFAULTS.title }, [
-        title ? el('h2', { text: title }) : null,
-        intro ? el('p', { class: 'intro', text: intro }) : null,
-        form,
-        status,
-      ]),
-    );
+
+    var collapsible = /^(on|true|yes|1)$/i.test(opt(host, 'collapsible', 'off'));
+    if (collapsible) {
+      // A compact header (heading, intro and a +) that opens and closes the
+      // form; the + turns into a −. Starts closed unless data-collapsed="off".
+      var bodyId = uid + '-body';
+      var toggle = el('button', { type: 'button', class: 'toggle', 'aria-expanded': 'false', 'aria-controls': bodyId }, [
+        el('span', { class: 'titles' }, [
+          el('span', { class: 't', text: title || DEFAULTS.title }), // a collapsed box needs a heading
+          intro ? el('span', { class: 'i', text: intro }) : null,
+        ]),
+        el('span', { class: 'plus' }, [plusIcon()]),
+      ]);
+      var startOpen = /^(off|false|no|0)$/i.test(opt(host, 'collapsed', 'on'));
+      if (startOpen) toggle.setAttribute('aria-expanded', 'true');
+      var section = el('section', { class: 'fml collapsible' + (startOpen ? ' open settled' : ''), 'aria-label': title || DEFAULTS.title }, [
+        el('h2', { class: 'head' }, [toggle]),
+        el('div', { class: 'body', id: bodyId }, [el('div', { class: 'inner' }, [form, status])]),
+      ]);
+      var settleTimer = null;
+      toggle.addEventListener('click', function () {
+        var open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        section.classList.toggle('open', open);
+        section.classList.remove('settled');
+        clearTimeout(settleTimer);
+        if (open) {
+          preconnectPhotos();
+          settleTimer = setTimeout(function () { section.classList.add('settled'); }, 260);
+          input.focus({ preventScroll: true });
+        }
+      });
+      root.appendChild(section);
+    } else {
+      root.appendChild(
+        el('section', { class: 'fml', 'aria-label': title || DEFAULTS.title }, [
+          title ? el('h2', { text: title }) : null,
+          intro ? el('p', { class: 'intro', text: intro }) : null,
+          form,
+          status,
+        ]),
+      );
+    }
 
     function setBusy(which) {
       button.disabled = !!which;
@@ -637,4 +716,8 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
+
+  // For pages that add placeholders later (e.g. the demo page's settings preview):
+  // window.FindMyLegislator.mount() draws any that aren't drawn yet.
+  window.FindMyLegislator = { mount: mountAll };
 })();

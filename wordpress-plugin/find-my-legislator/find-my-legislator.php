@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Find My Legislator
  * Plugin URI:        __HOME_URL__
- * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or type the shortcode [find_my_legislator] (in Beaver Builder, put it in an HTML module). Options: title="…", intro="…", locate="on" (adds "Use my current location"), suggest="off" (no address suggestions), accent="#262262", match-site="off". Click "View details" for full instructions.
- * Version:           1.3.0
+ * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or type the shortcode [find_my_legislator] (in Beaver Builder, put it in an HTML module). Set site-wide defaults under Settings → Find My Legislator, or per placement: title="…", intro="…", button="…", collapsible="on", collapsed="off", locate="on", suggest="off", accent="#262262", match-site="off". Click "View details" for full instructions.
+ * Version:           1.4.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Tom Musselman
@@ -22,16 +22,76 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( ! defined( 'FML_WIDGET_URL' ) ) {
 	define( 'FML_WIDGET_URL', '__WIDGET_URL__' );
 }
-define( 'FML_VERSION', '1.3.0' );
+define( 'FML_VERSION', '1.4.0' );
 define( 'FML_SLUG', 'find-my-legislator' );
 define( 'FML_HOME', '__HOME_URL__' );
+define( 'FML_OPTION', 'fml_settings' );
+
+/*
+ * ---------------------------------------------------------------------------
+ * Site-wide defaults (Settings → Find My Legislator)
+ * ---------------------------------------------------------------------------
+ */
+
+/**
+ * The widget's own defaults, used until the site saves its settings.
+ *
+ * @return array
+ */
+function fml_builtin_defaults() {
+	return array(
+		'title'      => 'Find your Wyoming legislators',
+		'intro'      => 'Enter your home address to see who represents you in the Wyoming House and Senate.',
+		'button'      => 'Find my legislators',
+		'collapsible' => false,
+		'collapsed'   => true,
+		'locate'     => false,
+		'suggest'    => true,
+		'accent'     => '',
+		'match_site' => true,
+	);
+}
+
+/**
+ * This site's defaults.
+ *
+ * @return array
+ */
+function fml_settings() {
+	$saved = get_option( FML_OPTION, array() );
+	return array_merge( fml_builtin_defaults(), is_array( $saved ) ? $saved : array() );
+}
+
+/**
+ * This site's defaults, as the widget's data- attributes.
+ *
+ * @return array
+ */
+function fml_default_attributes() {
+	$s     = fml_settings();
+	$attrs = array(
+		'title'      => $s['title'],
+		'intro'      => $s['intro'],
+		'button'     => '' !== $s['button'] ? $s['button'] : fml_builtin_defaults()['button'],
+		'collapsible' => $s['collapsible'] ? 'on' : 'off',
+		'collapsed'   => $s['collapsed'] ? 'on' : 'off',
+		'locate'     => $s['locate'] ? 'on' : 'off',
+		'suggest'    => $s['suggest'] ? 'on' : 'off',
+		'match-site' => $s['match_site'] ? 'on' : 'off',
+	);
+	if ( '' !== $s['accent'] ) {
+		$attrs['accent'] = $s['accent'];
+	}
+	return $attrs;
+}
 
 /**
  * Outputs the placeholder the widget draws itself into, and loads the widget script once per page.
  *
+ * Starts from the site-wide defaults; settings on the shortcode override them.
  * Every shortcode setting is passed to the widget as a data- attribute, so new
- * widget options (title, intro, accent, match-site, locate, ...) work without
- * updating this plugin. A bare word such as [find_my_legislator locate] means "on".
+ * widget options work without updating this plugin. A bare word such as
+ * [find_my_legislator locate] means "on".
  *
  * @param array $atts Shortcode settings.
  * @return string
@@ -50,16 +110,20 @@ function fml_render( $atts = array() ) {
 		)
 	);
 
-	$data = '';
+	$settings = fml_default_attributes();
 	foreach ( $atts as $key => $value ) {
 		if ( is_int( $key ) ) { // bare word, e.g. [find_my_legislator locate]
 			$key   = $value;
 			$value = 'on';
 		}
 		$key = strtolower( preg_replace( '/[^a-z0-9-]/i', '', str_replace( '_', '-', (string) $key ) ) );
-		if ( '' === $key ) {
-			continue;
+		if ( '' !== $key ) {
+			$settings[ $key ] = (string) $value;
 		}
+	}
+
+	$data = '';
+	foreach ( $settings as $key => $value ) {
 		$data .= sprintf( ' data-%s="%s"', $key, esc_attr( $value ) );
 	}
 	return '<div data-find-my-legislator' . $data . '></div>';
@@ -74,7 +138,7 @@ function fml_register_block() {
 		__DIR__,
 		array(
 			'render_callback' => function ( $attributes ) {
-				// Only pass settings the editor filled in; empty fields mean "use the default".
+				// Only pass settings this block changes; everything else uses the site's defaults.
 				$settings = array();
 				if ( ! empty( $attributes['title'] ) ) {
 					$settings['title'] = $attributes['title'];
@@ -82,10 +146,20 @@ function fml_register_block() {
 				if ( ! empty( $attributes['intro'] ) ) {
 					$settings['intro'] = $attributes['intro'];
 				}
-				if ( ! empty( $attributes['locate'] ) ) {
+				if ( ! empty( $attributes['button'] ) ) {
+					$settings['button'] = $attributes['button'];
+				}
+				foreach ( array( 'locate', 'suggest', 'collapsible', 'collapsed' ) as $name ) {
+					$mode = isset( $attributes[ $name . 'Mode' ] ) ? $attributes[ $name . 'Mode' ] : '';
+					if ( 'on' === $mode || 'off' === $mode ) {
+						$settings[ $name ] = $mode;
+					}
+				}
+				// Blocks saved by version 1.3 used on/off switches.
+				if ( ! isset( $settings['locate'] ) && ! empty( $attributes['locate'] ) ) {
 					$settings['locate'] = 'on';
 				}
-				if ( isset( $attributes['suggest'] ) && ! $attributes['suggest'] ) {
+				if ( ! isset( $settings['suggest'] ) && isset( $attributes['suggest'] ) && false === $attributes['suggest'] ) {
 					$settings['suggest'] = 'off';
 				}
 				$inner = fml_render( $settings );
@@ -95,6 +169,149 @@ function fml_register_block() {
 	);
 }
 add_action( 'init', 'fml_register_block' );
+
+/**
+ * Gives the block editor this site's defaults, for its preview and labels.
+ */
+function fml_block_editor_defaults() {
+	$handle = generate_block_asset_handle( 'find-my-legislator/lookup', 'editorScript' );
+	wp_add_inline_script( $handle, 'window.fmlDefaults = ' . wp_json_encode( fml_settings() ) . ';', 'before' );
+}
+add_action( 'enqueue_block_editor_assets', 'fml_block_editor_defaults' );
+
+/**
+ * Saves the settings form, keeping only valid values.
+ *
+ * @param array $input Submitted values.
+ * @return array
+ */
+function fml_sanitize_settings( $input ) {
+	$input  = is_array( $input ) ? $input : array();
+	$accent = isset( $input['accent'] ) ? sanitize_hex_color( trim( $input['accent'] ) ) : '';
+	return array(
+		'title'      => isset( $input['title'] ) ? sanitize_text_field( $input['title'] ) : '',
+		'intro'      => isset( $input['intro'] ) ? sanitize_text_field( $input['intro'] ) : '',
+		'button'     => isset( $input['button'] ) ? sanitize_text_field( $input['button'] ) : '',
+		'collapsible' => ! empty( $input['collapsible'] ),
+		'collapsed'   => ! empty( $input['collapsed'] ),
+		'locate'     => ! empty( $input['locate'] ),
+		'suggest'    => ! empty( $input['suggest'] ),
+		'accent'     => $accent ? $accent : '',
+		'match_site' => ! empty( $input['match_site'] ),
+	);
+}
+
+/**
+ * Registers the settings and adds Settings → Find My Legislator.
+ */
+function fml_register_settings() {
+	register_setting(
+		'fml',
+		FML_OPTION,
+		array(
+			'type'              => 'array',
+			'sanitize_callback' => 'fml_sanitize_settings',
+			'default'           => fml_builtin_defaults(),
+		)
+	);
+}
+add_action( 'admin_init', 'fml_register_settings' );
+
+/**
+ * Adds the settings page to the Settings menu.
+ */
+function fml_add_settings_page() {
+	$hook = add_options_page( 'Find My Legislator', 'Find My Legislator', 'manage_options', FML_SLUG, 'fml_settings_page' );
+	add_action(
+		'admin_enqueue_scripts',
+		function ( $current ) use ( $hook ) {
+			if ( $current === $hook ) {
+				add_thickbox(); // for the "How to use" popup
+				wp_enqueue_style( 'wp-color-picker' );
+				wp_enqueue_script( 'wp-color-picker' );
+				wp_add_inline_script( 'wp-color-picker', 'jQuery(function($){$(".fml-color").wpColorPicker();});' );
+				// "Start collapsed" only applies when "Collapsible" is checked.
+				wp_add_inline_script(
+					'wp-color-picker',
+					'jQuery(function($){var c=$("#fml-collapsible"),s=$("#fml-collapsed");function u(){s.prop("disabled",!c.prop("checked")).closest("label").css("opacity",c.prop("checked")?1:.5);}c.on("change",u);u();$("form").on("submit",function(){s.prop("disabled",false);});});'
+				);
+			}
+		}
+	);
+}
+add_action( 'admin_menu', 'fml_add_settings_page' );
+
+/**
+ * The settings page.
+ */
+function fml_settings_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	$s       = fml_settings();
+	$builtin = fml_builtin_defaults();
+	$name    = function ( $key ) {
+		return esc_attr( FML_OPTION . '[' . $key . ']' );
+	};
+	?>
+	<div class="wrap">
+		<h1>Find My Legislator</h1>
+		<p>These settings apply to every Find My Legislator lookup on this site. A single page can still use different settings in its shortcode or block. See <?php echo fml_details_link( 'How to use' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with escaping ?>.</p>
+		<form method="post" action="options.php">
+			<?php settings_fields( 'fml' ); ?>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="fml-title">Heading</label></th>
+					<td>
+						<input name="<?php echo $name( 'title' ); // phpcs:ignore ?>" id="fml-title" type="text" class="regular-text" value="<?php echo esc_attr( $s['title'] ); ?>">
+						<p class="description">Leave empty to show no heading. Standard: <?php echo esc_html( $builtin['title'] ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="fml-intro">Intro sentence</label></th>
+					<td>
+						<input name="<?php echo $name( 'intro' ); // phpcs:ignore ?>" id="fml-intro" type="text" class="large-text" value="<?php echo esc_attr( $s['intro'] ); ?>">
+						<p class="description">Shown under the heading. Leave empty to show none. Standard: <?php echo esc_html( $builtin['intro'] ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="fml-button">Button text</label></th>
+					<td>
+						<input name="<?php echo $name( 'button' ); // phpcs:ignore ?>" id="fml-button" type="text" class="regular-text" value="<?php echo esc_attr( $s['button'] ); ?>">
+						<p class="description">Leave empty to use the standard text: <?php echo esc_html( $builtin['button'] ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row">Options</th>
+					<td>
+						<fieldset>
+							<label><input name="<?php echo $name( 'collapsible' ); // phpcs:ignore ?>" id="fml-collapsible" type="checkbox" value="1" <?php checked( $s['collapsible'] ); ?>> Collapsible: the heading and intro become a bar with a + that opens and closes the lookup</label><br>
+							<label style="margin-left:1.8em"><input name="<?php echo $name( 'collapsed' ); // phpcs:ignore ?>" id="fml-collapsed" type="checkbox" value="1" <?php checked( $s['collapsed'] ); ?>> Start collapsed (otherwise it starts open)</label><br>
+							<label><input name="<?php echo $name( 'suggest' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['suggest'] ); ?>> Suggest addresses while visitors type</label><br>
+							<label><input name="<?php echo $name( 'locate' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['locate'] ); ?>> Show "Use my current location", so visitors can use their device's location instead of typing an address</label><br>
+							<label><input name="<?php echo $name( 'match_site' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['match_site'] ); ?>> Make the button match this site's buttons</label>
+						</fieldset>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="fml-accent">Link color</label></th>
+					<td>
+						<input name="<?php echo $name( 'accent' ); // phpcs:ignore ?>" id="fml-accent" type="text" class="fml-color" value="<?php echo esc_attr( $s['accent'] ); ?>">
+						<p class="description">Leave empty to use the color of this site's buttons. Also sets the button color on pages with no other buttons.</p>
+					</td>
+				</tr>
+			</table>
+			<?php submit_button(); ?>
+		</form>
+
+		<h2>Preview</h2>
+		<p>How the lookup looks with the saved settings. On your pages, its button copies your site's button style.</p>
+		<div style="max-width:720px;background:#fff;padding:16px;border:1px solid #c3c4c7">
+			<?php echo fml_render( array() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in fml_render ?>
+		</div>
+	</div>
+	<?php
+}
 
 /*
  * ---------------------------------------------------------------------------
@@ -122,15 +339,19 @@ function fml_details_sections() {
 <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
 </ul>
 <h3>Customizing it</h3>
-<p>Add settings inside the shortcode's brackets. Leave out any you don't need.</p>
+<p><strong>For the whole site:</strong> go to <strong>Settings &rarr; Find My Legislator</strong> to set the heading, intro sentence, button text, collapsible layout, link color, and whether to show address suggestions and "Use my current location". Every lookup on the site uses these.</p>
+<p><strong>For one page:</strong> add settings inside the shortcode's brackets. They override the site settings for that placement. Leave out any you don't need.</p>
 <ul>
 <li><code>title="Who represents you?"</code> replaces the heading. <code>title=""</code> hides it.</li>
 <li><code>intro="Type your address below."</code> replaces the sentence under the heading.</li>
-<li><code>locate="on"</code> adds a "Use my current location" link, so visitors can look up their legislators from their device's location. Off by default.</li>
-<li><code>suggest="off"</code> turns off the address suggestions that appear while visitors type.</li>
+<li><code>button="Search"</code> changes the search button's text.</li>
+<li><code>collapsible="on"</code> turns the heading and intro into a bar with a + that opens and closes the lookup. It starts closed; add <code>collapsed="off"</code> to start it open. Good for sidebars and long pages.</li>
+<li><code>locate="on"</code> adds a "Use my current location" link, so visitors can look up their legislators from their device's location. <code>locate="off"</code> removes it.</li>
+<li><code>suggest="off"</code> turns off the address suggestions that appear while visitors type. <code>suggest="on"</code> turns them on.</li>
 <li><code>accent="#262262"</code> sets the link color, using a color code. It also sets the button color on pages with no other buttons.</li>
 <li><code>match-site="off"</code> stops the button from copying your site's button style.</li>
 </ul>
+<p>In the block editor, the same settings are in the block's side panel.</p>
 <p>For example: <code>[find_my_legislator title="Who represents you?" locate="on"]</code></p>
 <p>Use straight quotation marks ("), not curly ones. Curly quotes can sneak in when you paste from Word or an email.</p>
 HTML;
@@ -163,6 +384,8 @@ HTML;
 HTML;
 
 	$changelog = <<<'HTML'
+<h4>1.4.0</h4>
+<ul><li>Site-wide defaults under <strong>Settings &rarr; Find My Legislator</strong>, with a preview.</li><li>Change the search button's text (<code>button="…"</code>).</li><li>A collapsible layout that opens with a + (<code>collapsible="on"</code>), starting closed or open (<code>collapsed="off"</code>).</li><li>Block settings can now follow the site defaults or turn an option on or off for one block.</li></ul>
 <h4>1.3.0</h4>
 <ul><li>Address suggestions while typing (turn off with <code>suggest="off"</code>), and an &times; to clear the address box.</li></ul>
 <h4>1.2.0</h4>
@@ -202,7 +425,7 @@ function fml_plugins_api( $result, $action, $args ) {
 		'requires'      => '5.8',
 		'requires_php'  => '7.4',
 		'tested'        => '6.9',
-		'last_updated'  => '2026-12-06',
+		'last_updated'  => '2026-12-08',
 		'sections'      => fml_details_sections(),
 		'download_link' => '',
 		'banners'       => array(),
@@ -249,7 +472,11 @@ add_filter( 'plugin_row_meta', 'fml_row_meta', 10, 2 );
  * @return array
  */
 function fml_action_links( $links ) {
-	array_unshift( $links, fml_details_link( 'How to use' ) );
+	array_unshift(
+		$links,
+		sprintf( '<a href="%s">Settings</a>', esc_url( admin_url( 'options-general.php?page=' . FML_SLUG ) ) ),
+		fml_details_link( 'How to use' )
+	);
 	return $links;
 }
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'fml_action_links' );

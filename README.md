@@ -103,8 +103,10 @@ that domain too.
 - **Classic Editor:** type `[find_my_legislator]` on its own line.
 - **Block editor:** add the **Find My Legislator** block.
 
-The plugin's **View details** link, on the Plugins screen, shows site editors the full
-instructions. To update the plugin, upload a new zip and choose **Replace current with
+Site-wide defaults (heading, intro, button text, collapsible layout, suggestions, location, link color, button style) are
+under **Settings → Find My Legislator**, with a live preview. A shortcode or block can
+still override them for one placement. The plugin's **View details** link, on the Plugins
+screen, shows site editors the full instructions. To update the plugin, upload a new zip and choose **Replace current with
 uploaded**.
 
 **Any other site:**
@@ -122,6 +124,9 @@ The widget appears where the tag is placed. For several on one page, put
 | --- | --- | --- |
 | `title="..."` | `data-title="..."` | Heading text. An empty value hides it. |
 | `intro="..."` | `data-intro="..."` | Sentence under the heading |
+| `button="..."` | `data-button="..."` | Search button text |
+| `collapsible="on"` | `data-collapsible="on"` | The heading and intro become a bar with a + that opens and closes the lookup |
+| `collapsed="off"` | `data-collapsed="off"` | With `collapsible`: start open instead of closed (ignored otherwise) |
 | `locate="on"` | `data-locate="on"` | Adds a "Use my current location" link. **Off by default.** |
 | `suggest="off"` | `data-suggest="off"` | Turns off address suggestions while typing |
 | `accent="#262262"` | `data-accent="#262262"` | Link color (and button color on pages with no other buttons) |
