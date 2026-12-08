@@ -359,7 +359,7 @@ HTML;
 	$installation = <<<'HTML'
 <ol>
 <li>Go to <strong>Plugins &rarr; Add New Plugin</strong> and click <strong>Upload Plugin</strong>.</li>
-<li>Choose <code>find-my-legislator.zip</code> and click <strong>Install Now</strong>.</li>
+<li>Choose the <code>find-my-legislator-…zip</code> file and click <strong>Install Now</strong>.</li>
 <li>Click <strong>Activate Plugin</strong>.</li>
 </ol>
 <p>To update, upload the new zip the same way and choose <strong>Replace current with uploaded</strong>. Pages already using the lookup keep working.</p>

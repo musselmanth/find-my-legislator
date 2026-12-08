@@ -2,7 +2,7 @@
 //
 // Usage: npm run package-plugin -- <worker URL> <contact email> [zip name]
 //   e.g. npm run package-plugin -- https://find-my-legislator.example.workers.dev you@example.org
-// Output: dist/find-my-legislator.zip, or dist/<zip name>
+// Output: dist/find-my-legislator-<version>.zip (version from the plugin header), or dist/<zip name>
 //   (upload in WordPress: Plugins > Add New Plugin > Upload Plugin)
 //
 // The contact email appears in the plugin's "View details" popup, for people
@@ -13,7 +13,7 @@ import { zipSync } from 'fflate';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [workerArg, contact, zipName = 'find-my-legislator.zip'] = process.argv.slice(2);
+const [workerArg, contact, zipArg] = process.argv.slice(2);
 const usage = 'Usage: npm run package-plugin -- https://your-worker.example.workers.dev you@example.org [zip name]';
 if (!workerArg || !/^(https:\/\/|http:\/\/localhost[:/])/.test(workerArg)) { // http only for local testing
   console.error(usage);
@@ -28,6 +28,9 @@ const widgetUrl = new URL('/widget.js', home).href;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'wordpress-plugin', 'find-my-legislator');
+const version = (readFileSync(join(src, 'find-my-legislator.php'), 'utf8').match(/^\s*\*\s*Version:\s*([0-9][0-9A-Za-z.-]*)/m) || [])[1];
+if (!version) throw new Error('No "Version:" found in find-my-legislator.php');
+const zipName = zipArg || `find-my-legislator-${version}.zip`;
 const dist = join(root, 'dist');
 mkdirSync(dist, { recursive: true });
 

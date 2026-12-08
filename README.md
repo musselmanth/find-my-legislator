@@ -80,7 +80,7 @@ powers the address suggestions; without it, typed searches still work.
    list loads on the first search.
 9. **Build the WordPress plugin** (optional):
    `npm run package-plugin -- https://your-worker-address you@example.org`
-   This writes `dist/find-my-legislator.zip` with your Worker's address and contact email
+   This writes `dist/find-my-legislator-<version>.zip` with your Worker's address and contact email
    built in.
 
 ### Allowing a website
