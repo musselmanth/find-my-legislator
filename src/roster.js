@@ -15,12 +15,28 @@ function clean(s) {
   return typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '';
 }
 
+// Official contact details as wyoleg.gov publishes them. Anything that doesn't
+// look like a real email address or 10-digit US phone number is left out.
+function email(s) {
+  const v = clean(s);
+  return /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(v) ? v : null;
+}
+function phone(number, areaCode) {
+  let digits = clean(number).replace(/\D/g, '');
+  if (digits.length === 7 && /^\d{3}$/.test(clean(String(areaCode || '')))) digits = clean(String(areaCode)) + digits;
+  if (digits.length === 11 && digits[0] === '1') digits = digits.slice(1);
+  if (digits.length !== 10) return null;
+  return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
 function toLegislator(m, year, chamber) {
   return {
     name: clean(m.name) || `${clean(m.firstName)} ${clean(m.lastName)}`.trim(),
     party: clean(m.party) || null,
     photo: m.legPhoto ? `${SITE}/${clean(m.legPhoto).replace(/^\/+/, '')}` : null,
     url: `${SITE}/Legislators/${year}/${chamber}/${m.legID}`,
+    email: email(m.eMail),
+    phone: phone(m.phone, m.areaCode),
   };
 }
 

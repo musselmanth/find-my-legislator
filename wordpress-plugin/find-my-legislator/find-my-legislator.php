@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Find My Legislator
  * Plugin URI:        __HOME_URL__
- * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or paste the shortcode [find_my_legislator] (in a page builder such as Beaver Builder or Elementor, into its Shortcode or HTML element). Set site-wide defaults under Settings → Find My Legislator, or per placement: title="…", intro="…", button="…", collapsible="on", collapsed="off", locate="on", suggest="off", accent="#262262", match-site="off". Click "View details" for full instructions.
- * Version:           1.4.1
+ * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or paste the shortcode [find_my_legislator] (in a page builder such as Beaver Builder or Elementor, into its Shortcode or HTML element). Set site-wide defaults under Settings → Find My Legislator, or per placement: title="…", intro="…", button="…", collapsible="on", collapsed="off", contact="on", profile="off", profile-text="…", locate="on", suggest="off", accent="#262262", match-site="off". Click "View details" for full instructions.
+ * Version:           1.5.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Tom Musselman
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( ! defined( 'FML_WIDGET_URL' ) ) {
 	define( 'FML_WIDGET_URL', '__WIDGET_URL__' );
 }
-define( 'FML_VERSION', '1.4.1' );
+define( 'FML_VERSION', '1.5.0' );
 define( 'FML_SLUG', 'find-my-legislator' );
 define( 'FML_HOME', '__HOME_URL__' );
 define( 'FML_OPTION', 'fml_settings' );
@@ -45,6 +45,9 @@ function fml_builtin_defaults() {
 		'button'      => 'Find my legislators',
 		'collapsible' => false,
 		'collapsed'   => true,
+		'profile'     => true,
+		'profile_text' => 'View wyoleg.gov profile',
+		'contact'     => false,
 		'locate'     => false,
 		'suggest'    => true,
 		'accent'     => '',
@@ -75,6 +78,9 @@ function fml_default_attributes() {
 		'button'     => '' !== $s['button'] ? $s['button'] : fml_builtin_defaults()['button'],
 		'collapsible' => $s['collapsible'] ? 'on' : 'off',
 		'collapsed'   => $s['collapsed'] ? 'on' : 'off',
+		'profile'     => $s['profile'] ? 'on' : 'off',
+		'profile-text' => '' !== $s['profile_text'] ? $s['profile_text'] : fml_builtin_defaults()['profile_text'],
+		'contact'     => $s['contact'] ? 'on' : 'off',
 		'locate'     => $s['locate'] ? 'on' : 'off',
 		'suggest'    => $s['suggest'] ? 'on' : 'off',
 		'match-site' => $s['match_site'] ? 'on' : 'off',
@@ -149,7 +155,10 @@ function fml_register_block() {
 				if ( ! empty( $attributes['button'] ) ) {
 					$settings['button'] = $attributes['button'];
 				}
-				foreach ( array( 'locate', 'suggest', 'collapsible', 'collapsed' ) as $name ) {
+				if ( ! empty( $attributes['profileText'] ) ) {
+					$settings['profile-text'] = $attributes['profileText'];
+				}
+				foreach ( array( 'locate', 'suggest', 'collapsible', 'collapsed', 'profile', 'contact' ) as $name ) {
 					$mode = isset( $attributes[ $name . 'Mode' ] ) ? $attributes[ $name . 'Mode' ] : '';
 					if ( 'on' === $mode || 'off' === $mode ) {
 						$settings[ $name ] = $mode;
@@ -194,6 +203,9 @@ function fml_sanitize_settings( $input ) {
 		'button'     => isset( $input['button'] ) ? sanitize_text_field( $input['button'] ) : '',
 		'collapsible' => ! empty( $input['collapsible'] ),
 		'collapsed'   => ! empty( $input['collapsed'] ),
+		'profile'     => ! empty( $input['profile'] ),
+		'profile_text' => isset( $input['profile_text'] ) ? sanitize_text_field( $input['profile_text'] ) : '',
+		'contact'     => ! empty( $input['contact'] ),
 		'locate'     => ! empty( $input['locate'] ),
 		'suggest'    => ! empty( $input['suggest'] ),
 		'accent'     => $accent ? $accent : '',
@@ -230,10 +242,12 @@ function fml_add_settings_page() {
 				wp_enqueue_style( 'wp-color-picker' );
 				wp_enqueue_script( 'wp-color-picker' );
 				wp_add_inline_script( 'wp-color-picker', 'jQuery(function($){$(".fml-color").wpColorPicker();});' );
-				// "Start collapsed" only applies when "Collapsible" is checked.
+				// "Start collapsed" only applies when "Collapsible" is checked, and the
+				// link text only when the profile link is. Disabled fields aren't
+				// submitted, so they're enabled again just before saving.
 				wp_add_inline_script(
 					'wp-color-picker',
-					'jQuery(function($){var c=$("#fml-collapsible"),s=$("#fml-collapsed");function u(){s.prop("disabled",!c.prop("checked")).closest("label").css("opacity",c.prop("checked")?1:.5);}c.on("change",u);u();$("form").on("submit",function(){s.prop("disabled",false);});});'
+					'jQuery(function($){function dep(on,field,box){on=$(on);field=$(field);box=$(box);function u(){var y=on.prop("checked");field.prop("disabled",!y);box.css("opacity",y?1:.5);}on.on("change",u);u();$("form").on("submit",function(){field.prop("disabled",false);});}dep("#fml-collapsible","#fml-collapsed",$("#fml-collapsed").closest("label"));dep("#fml-profile","#fml-profile-text","#fml-profile-text-row");});'
 				);
 			}
 		}
@@ -294,6 +308,21 @@ function fml_settings_page() {
 					</td>
 				</tr>
 				<tr>
+					<th scope="row">Legislator details</th>
+					<td>
+						<fieldset>
+							<label><input name="<?php echo $name( 'contact' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['contact'] ); ?>> Show each legislator's official email address and phone number</label>
+							<p class="description" style="margin:0 0 .6em 1.8em">The email opens the visitor's email app. On phones, the number can be tapped to call.</p>
+							<label><input name="<?php echo $name( 'profile' ); // phpcs:ignore ?>" id="fml-profile" type="checkbox" value="1" <?php checked( $s['profile'] ); ?>> Link to each legislator's wyoleg.gov profile (opens in a new tab)</label>
+							<div id="fml-profile-text-row" style="margin:.4em 0 0 1.8em">
+								<label for="fml-profile-text">Link text</label><br>
+								<input name="<?php echo $name( 'profile_text' ); // phpcs:ignore ?>" id="fml-profile-text" type="text" class="regular-text" value="<?php echo esc_attr( $s['profile_text'] ); ?>">
+								<p class="description">Leave empty to use: <?php echo esc_html( $builtin['profile_text'] ); ?></p>
+							</div>
+						</fieldset>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><label for="fml-accent">Link color</label></th>
 					<td>
 						<input name="<?php echo $name( 'accent' ); // phpcs:ignore ?>" id="fml-accent" type="text" class="fml-color" value="<?php echo esc_attr( $s['accent'] ); ?>">
@@ -339,7 +368,7 @@ function fml_details_sections() {
 <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
 </ul>
 <h3>Customizing it</h3>
-<p><strong>For the whole site:</strong> go to <strong>Settings &rarr; Find My Legislator</strong> to set the heading, intro sentence, button text, collapsible layout, link color, and whether to show address suggestions and "Use my current location". Every lookup on the site uses these.</p>
+<p><strong>For the whole site:</strong> go to <strong>Settings &rarr; Find My Legislator</strong> to set the heading, intro sentence, button text, collapsible layout, legislator contact details, link color, and whether to show address suggestions and "Use my current location". Every lookup on the site uses these.</p>
 <p><strong>For one page:</strong> add settings inside the shortcode's brackets. They override the site settings for that placement. Leave out any you don't need.</p>
 <ul>
 <li><code>title="Who represents you?"</code> replaces the heading. <code>title=""</code> hides it.</li>
@@ -347,6 +376,9 @@ function fml_details_sections() {
 <li><code>button="Search"</code> changes the search button's text.</li>
 <li><code>collapsible="on"</code> turns the heading and intro into a bar with a + that opens and closes the lookup. It starts closed; add <code>collapsed="off"</code> to start it open. Good for sidebars and long pages.</li>
 <li><code>locate="on"</code> adds a "Use my current location" link, so visitors can look up their legislators from their device's location. <code>locate="off"</code> removes it.</li>
+<li><code>contact="on"</code> shows each legislator's official email address and phone number. Off by default. The email opens the visitor's email app; on phones, the number can be tapped to call.</li>
+<li><code>profile="off"</code> hides the "View wyoleg.gov profile" link.</li>
+<li><code>profile-text="Read more"</code> changes that link's text.</li>
 <li><code>suggest="off"</code> turns off the address suggestions that appear while visitors type. <code>suggest="on"</code> turns them on.</li>
 <li><code>accent="#262262"</code> sets the link color, using a color code. It also sets the button color on pages with no other buttons.</li>
 <li><code>match-site="off"</code> stops the button from copying your site's button style.</li>
@@ -384,6 +416,8 @@ HTML;
 HTML;
 
 	$changelog = <<<'HTML'
+<h4>1.5.0</h4>
+<ul><li>Show legislators' official email and phone number (<code>contact="on"</code>, off by default).</li><li>Hide the wyoleg.gov profile link (<code>profile="off"</code>) or change its text (<code>profile-text="…"</code>).</li></ul>
 <h4>1.4.1</h4>
 <ul><li>Instructions now cover any page builder (such as Beaver Builder, Elementor or Divi), using its Shortcode, HTML or Code element.</li></ul>
 <h4>1.4.0</h4>

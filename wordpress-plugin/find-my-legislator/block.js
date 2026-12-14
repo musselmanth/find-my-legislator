@@ -19,6 +19,9 @@
 		suggest: true,
 		collapsible: false,
 		collapsed: true,
+		contact: false,
+		profile: true,
+		profile_text: 'View wyoleg.gov profile',
 	};
 
 	// "" = follow the site setting, "on", or "off". Blocks saved by version 1.3
@@ -94,6 +97,16 @@
 						{ title: 'Options' },
 						choice( 'Collapsible', 'The heading and intro become a bar with a + that opens and closes the lookup.', 'collapsible', props ),
 						on( a, 'collapsible' ) ? choice( 'Start collapsed', 'Otherwise it starts open.', 'collapsed', props ) : null,
+						choice( 'Email and phone number', "Shows each legislator's official email and phone number.", 'contact', props ),
+						choice( 'wyoleg.gov profile link', "Links to each legislator's page on wyoleg.gov, in a new tab.", 'profile', props ),
+						on( a, 'profile' )
+							? el( TextControl, {
+								label: 'Profile link text',
+								help: 'Leave empty to use the site setting: ' + ( site.profile_text || 'View wyoleg.gov profile' ),
+								value: a.profileText,
+								onChange: function ( v ) { props.setAttributes( { profileText: v } ); },
+							} )
+							: null,
 						choice( 'Address suggestions', 'Suggests matching Wyoming addresses as visitors type.', 'suggest', props ),
 						choice( '"Use my current location"', "Lets visitors use their device's location instead of typing an address.", 'locate', props ),
 						el( 'p', { style: { color: '#757575' } }, 'Change the site settings under Settings → Find My Legislator.' )

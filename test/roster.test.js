@@ -76,6 +76,8 @@ test('legislator fields are cleaned up and links are absolute', async () => {
   assert.equal(r.house[60].name, 'Tony Niemiec'); // source has a trailing space
   assert.match(r.house[60].photo, /^https:\/\/www\.wyoleg\.gov\/LegislatorSummary\/Photos\/.+\.jpg$/);
   assert.match(r.house[60].url, /^https:\/\/www\.wyoleg\.gov\/Legislators\/2027\/H\/\d+$/);
+  assert.match(r.house[60].email, /^[^@\s]+@wyoleg\.gov$/i);
+  assert.match(r.house[60].phone, /^\(\d{3}\) \d{3}-\d{4}$/);
   const noPhoto = Object.values(r.house).filter((m) => m.photo === null);
   assert.ok(noPhoto.length > 0, 'new members without photos get photo: null');
 });
@@ -130,4 +132,23 @@ test('new terms begin on the first Monday in January after an election', () => {
   assert.equal(at('2031-01-05T12:00:00-07:00'), 2030); // first Monday of 2031 is Jan 6
   assert.equal(at('2031-01-06T12:00:00-07:00'), 2031);
   assert.equal(at('2028-01-02T12:00:00-07:00'), 2028); // even years: same legislature, no switch
+});
+
+test('contact details are kept only when they look valid', async () => {
+  const one = (overrides) => [{ legID: 1, district: 'H01', name: 'A Person', legStatus: 'C', ...overrides }];
+  const fill = (m) => Array.from({ length: 62 }, (_, i) => ({ ...m[0], legID: i + 1, district: `H${String(i + 1).padStart(2, '0')}` }));
+  const senate = Array.from({ length: 31 }, (_, i) => ({ legID: 100 + i, district: `S${i + 1}`, name: 'S Person' }));
+  const cases = [
+    [{ eMail: ' Ann.Lucas@wyoleg.gov ', phone: '(307) 214-9199' }, 'Ann.Lucas@wyoleg.gov', '(307) 214-9199'],
+    [{ eMail: 'not an email', phone: '214-9199', areaCode: '307' }, null, '(307) 214-9199'],
+    [{ eMail: null, phone: '1-307-214-9199' }, null, '(307) 214-9199'],
+    [{ eMail: '', phone: '214-9199' }, null, null], // no area code: can't dial it
+  ];
+  for (const [fields, wantEmail, wantPhone] of cases) {
+    responses['2027/H'] = fill(one(fields));
+    responses['2027/S'] = senate;
+    const r = await fetchRoster({ ROSTER_YEAR: '2027' });
+    assert.equal(r.house[1].email, wantEmail, JSON.stringify(fields));
+    assert.equal(r.house[1].phone, wantPhone, JSON.stringify(fields));
+  }
 });

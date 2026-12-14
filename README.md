@@ -135,6 +135,9 @@ The widget appears where the tag is placed. For several on one page, put
 | `button="..."` | `data-button="..."` | Search button text |
 | `collapsible="on"` | `data-collapsible="on"` | The heading and intro become a bar with a + that opens and closes the lookup |
 | `collapsed="off"` | `data-collapsed="off"` | With `collapsible`: start open instead of closed (ignored otherwise) |
+| `contact="on"` | `data-contact="on"` | Shows each legislator's official email (a mailto: link) and phone number (tap to call on phones). **Off by default.** |
+| `profile="off"` | `data-profile="off"` | Hides the "View wyoleg.gov profile" link |
+| `profile-text="..."` | `data-profile-text="..."` | That link's text |
 | `locate="on"` | `data-locate="on"` | Adds a "Use my current location" link. **Off by default.** |
 | `suggest="off"` | `data-suggest="off"` | Turns off address suggestions while typing |
 | `accent="#262262"` | `data-accent="#262262"` | Link color (and button color on pages with no other buttons) |

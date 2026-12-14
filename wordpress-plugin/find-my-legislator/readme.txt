@@ -1,7 +1,7 @@
 === Find My Legislator ===
 Requires at least: 5.8
 Tested up to: 6.9
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 License: GPLv2 or later
 
 Visitors type their address to see their Wyoming House and Senate legislators.
@@ -32,6 +32,9 @@ To change one placement only, add settings to its shortcode:
   button="..."       changes the search button's text
   collapsible="on"   heading and intro become a bar with a + that opens the lookup
   collapsed="off"    with collapsible="on": start open instead of closed
+  contact="on"       shows each legislator's official email and phone number
+  profile="off"      hides the "View wyoleg.gov profile" link
+  profile-text="..." changes that link's text
   locate="on"        shows the "Use my current location" link ("off" hides it)
   suggest="off"      turns off address suggestions while typing ("on" turns them on)
   accent="#262262"   link color (and button color on pages with no other buttons)
@@ -49,6 +52,10 @@ Legislator names, photos and links come from the Wyoming Legislature
 seated. District boundaries are the official US Census Bureau maps.
 
 == Changelog ==
+
+= 1.5.0 =
+* Show legislators' official email and phone number (contact="on", off by default).
+* Hide the wyoleg.gov profile link (profile="off") or change its text (profile-text="...").
 
 = 1.4.1 =
 * Instructions now cover any page builder (such as Beaver Builder, Elementor or Divi), using its Shortcode, HTML or Code element.

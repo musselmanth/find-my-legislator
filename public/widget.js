@@ -13,6 +13,9 @@
  *   data-button="..."    search button text
  *   data-collapsible="on" heading and intro become a bar with a +/− that opens and closes the lookup
  *   data-collapsed="off"  with data-collapsible: start open instead of closed (ignored otherwise)
+ *   data-profile="off"    hide the "View wyoleg.gov profile" links
+ *   data-profile-text="..." text for those links
+ *   data-contact="on"     show each legislator's official email and phone number (off by default)
  *   data-accent="#123456" link color (and button color if the page has no buttons)
  *   data-match-site="off" don't copy the style of the site's own buttons
  *   data-locate="on"      add a "Use my current location" button (off by default)
@@ -31,6 +34,7 @@
     title: 'Find your Wyoming legislators',
     intro: 'Enter your home address to see who represents you in the Wyoming House and Senate.',
     button: 'Find my legislators',
+    profileText: 'View wyoleg.gov profile',
   };
 
   var CSS =
@@ -104,6 +108,16 @@
     '@media (prefers-reduced-motion:reduce){.frame.loading{animation:none}.frame img{transition:none;transform:none}}' +
     '.chamber{font-size:.8em;text-transform:uppercase;letter-spacing:.04em;opacity:.75;margin:0}' +
     '.name{font-size:1.15em;font-weight:700;margin:.1em 0 .25em}' +
+    '.info{min-width:0}' +
+    '.contact{list-style:none;margin:.3em 0 0;padding:0;font-size:.9em}' +
+    '.contact li{display:flex;align-items:center;gap:.4em;margin:.15em 0}' +
+    '.contact svg{flex:none;width:1em;height:1em;opacity:.7}' +
+    '.contact a,.contact span{overflow-wrap:break-word;min-width:0}' +
+    '.contact+.profile{display:inline-block;margin-top:.3em}' +
+    '.profile .nowrap{white-space:nowrap}' +
+        '.profile .more{display:inline-block;margin-left:.3em;text-decoration:none;transition:transform .15s ease}' +
+    '.profile:hover .more{transform:translateX(2px)}' +
+    '@media (prefers-reduced-motion:reduce){.profile .more{transition:none}}' +
     'a{color:var(--accent);font-weight:600}' +
     '.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}';
 
@@ -172,20 +186,79 @@
     document.head.appendChild(el('link', { rel: 'preconnect', href: 'https://www.wyoleg.gov' }));
   }
 
-  function card(person, chamber) {
+  function icon(d) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+    return svg;
+  }
+  var MAIL_ICON = 'M3 6h18v12H3zM3 7l9 6 9-6';
+  var PHONE_ICON = 'M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z';
+
+  // Phones and tablets can dial a number; on a computer a tel: link usually
+  // opens an unexpected app, so the number is plain text there, easy to copy.
+  function canCall() {
+    return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
+
+  // show.profile: the wyoleg.gov profile link; show.contact: email and phone.
+  function card(person, chamber, show) {
     var title = chamber === 'H' ? 'House' : 'Senate';
     var prefix = chamber === 'H' ? 'Rep. ' : 'Sen. ';
-    var body = person.vacant
-      ? [el('p', { class: 'name', text: 'Seat currently vacant' })]
-      : [
-          el('p', { class: 'name', text: prefix + person.name }),
-          el('a', { href: person.url, target: '_blank', rel: 'noopener', text: 'View wyoleg.gov profile' }, [
-            el('span', { class: 'sr', text: ' for ' + person.name + ' (opens in a new tab)' }),
-          ]),
-        ];
+    var body;
+    if (person.vacant) {
+      body = [el('p', { class: 'name', text: 'Seat currently vacant' })];
+    } else {
+      body = [el('p', { class: 'name', text: prefix + person.name })];
+      if (show.contact && (person.email || person.phone)) {
+        var items = [];
+        if (person.email) {
+          items.push(el('li', {}, [
+            icon(MAIL_ICON),
+            // A long address wraps after the @, not in the middle of a word.
+            el('a', { href: 'mailto:' + person.email }, [
+              el('span', { class: 'sr', text: 'Email ' }),
+              document.createTextNode(person.email.replace(/@.*$/, '@')),
+              document.createElement('wbr'),
+              document.createTextNode(person.email.replace(/^[^@]*@/, '')),
+            ]),
+          ]));
+        }
+        if (person.phone) {
+          var digits = person.phone.replace(/\D/g, '');
+          items.push(el('li', {}, [
+            icon(PHONE_ICON),
+            canCall()
+              ? el('a', { href: 'tel:+1' + digits }, [el('span', { class: 'sr', text: 'Call ' }), document.createTextNode(person.phone)])
+              : el('span', {}, [el('span', { class: 'sr', text: 'Phone ' }), document.createTextNode(person.phone)]),
+          ]));
+        }
+        body.push(el('ul', { class: 'contact', 'aria-label': 'Contact ' + prefix + person.name }, items));
+      }
+      if (show.profile) {
+        // Opens in a new tab, so visitors don't lose the lookup.
+        // The » stays on the same line as the last word.
+        var linkText = show.profileText;
+        var cut = linkText.lastIndexOf(' ') + 1;
+        body.push(el('a', { class: 'profile', href: person.url, target: '_blank', rel: 'noopener' }, [
+          document.createTextNode(linkText.slice(0, cut)),
+          el('span', { class: 'nowrap' }, [document.createTextNode(linkText.slice(cut)), el('span', { class: 'more', 'aria-hidden': 'true', text: '»' })]),
+          el('span', { class: 'sr', text: ' for ' + person.name + ' (opens in a new tab)' }),
+        ]));
+      }
+    }
     return el('div', { class: 'card' }, [
       photoFor(person),
-      el('div', {}, [el('p', { class: 'chamber', text: title + ' District ' + person.district })].concat(body)),
+      el('div', { class: 'info' }, [el('p', { class: 'chamber', text: title + ' District ' + person.district })].concat(body)),
     ]);
   }
 
@@ -368,6 +441,13 @@
     input.addEventListener('focus', preconnectPhotos);
     root.appendChild(el('style', { text: CSS }));
 
+    // What each legislator card shows.
+    var show = {
+      profile: !/^(off|false|no|0)$/i.test(opt(host, 'profile', 'on')),
+      profileText: opt(host, 'profile-text', '').trim() || DEFAULTS.profileText,
+      contact: /^(on|true|yes|1)$/i.test(opt(host, 'contact', 'off')),
+    };
+
     var collapsible = /^(on|true|yes|1)$/i.test(opt(host, 'collapsible', 'off'));
     if (collapsible) {
       // A compact header (heading, intro and a +) that opens and closes the
@@ -458,7 +538,7 @@
         }
       }
       status.appendChild(
-        el('div', { class: 'cards' }, [data.house && card(data.house, 'H'), data.senate && card(data.senate, 'S')]),
+        el('div', { class: 'cards' }, [data.house && card(data.house, 'H', show), data.senate && card(data.senate, 'S', show)]),
       );
     }
 
