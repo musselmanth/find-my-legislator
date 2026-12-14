@@ -1,6 +1,6 @@
-// Editor side of the "Find My Legislator" block. Plain JavaScript, so no build step.
+// Editor side of the "WY Find My Legislator" block. Plain JavaScript, so no build step.
 // In the editor it shows a preview box; the real widget appears on the published page.
-// Settings left alone follow the site's defaults (Settings → Find My Legislator).
+// Settings left alone follow the site's defaults (Settings → WY Find My Legislator).
 ( function ( blocks, element, blockEditor, components ) {
 	var el = element.createElement;
 	var useBlockProps = blockEditor.useBlockProps;
@@ -10,8 +10,8 @@
 	var TextareaControl = components.TextareaControl;
 	var SelectControl = components.SelectControl;
 
-	// The site's defaults, provided by the plugin (see fml_block_editor_defaults).
-	var site = window.fmlDefaults || {
+	// The site's defaults, provided by the plugin (see wyfml_block_editor_defaults).
+	var site = window.wyfmlDefaults || {
 		title: 'Find your Wyoming legislators',
 		intro: 'Enter your home address to see who represents you in the Wyoming House and Senate.',
 		locate: false,
@@ -56,7 +56,7 @@
 		return ( mode( a, name ) || ( site[ name ] ? 'on' : 'off' ) ) === 'on';
 	}
 
-	blocks.registerBlockType( 'find-my-legislator/lookup', {
+	var settings = {
 		edit: function ( props ) {
 			var a = props.attributes;
 			var title = a.title || site.title;
@@ -109,7 +109,7 @@
 							: null,
 						choice( 'Address suggestions', 'Suggests matching Wyoming addresses as visitors type.', 'suggest', props ),
 						choice( '"Use my current location"', "Lets visitors use their device's location instead of typing an address.", 'locate', props ),
-						el( 'p', { style: { color: '#757575' } }, 'Change the site settings under Settings → Find My Legislator.' )
+						el( 'p', { style: { color: '#757575' } }, 'Change the site settings under Settings → WY Find My Legislator.' )
 					)
 				),
 				on( a, 'collapsible' )
@@ -133,5 +133,10 @@
 		save: function () {
 			return null; // drawn by PHP on the live page
 		},
-	} );
+	};
+	blocks.registerBlockType( 'wy-find-my-legislator/lookup', settings );
+	// Blocks saved under the earlier name, hidden from the block list.
+	if ( ! blocks.getBlockType( 'find-my-legislator/lookup' ) ) {
+		blocks.registerBlockType( 'find-my-legislator/lookup', Object.assign( {}, settings, { supports: { html: false, align: [ 'wide', 'full' ], spacing: { margin: true }, inserter: false } } ) );
+	}
 } )( window.wp.blocks, window.wp.element, window.wp.blockEditor, window.wp.components );

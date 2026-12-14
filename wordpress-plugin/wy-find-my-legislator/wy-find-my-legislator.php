@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name:       Find My Legislator
+ * Plugin Name:       WY Find My Legislator
  * Plugin URI:        __HOME_URL__
- * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "Find My Legislator" block, or paste the shortcode [find_my_legislator] (in a page builder such as Beaver Builder or Elementor, into its Shortcode or HTML element). Set site-wide defaults under Settings → Find My Legislator, or per placement: title="…", intro="…", button="…", collapsible="on", collapsed="off", contact="on", profile="off", profile-text="…", locate="on", suggest="off", accent="#262262", match-site="off". Click "View details" for full instructions.
+ * Description:       Lets visitors look up their Wyoming House and Senate legislators by address. Add the "WY Find My Legislator" block, or paste the shortcode [find_my_legislator] (in a page builder such as Beaver Builder or Elementor, into its Shortcode or HTML element). Set site-wide defaults under Settings → WY Find My Legislator, or per placement: title="…", intro="…", button="…", collapsible="on", collapsed="off", contact="on", profile="off", profile-text="…", locate="on", suggest="off", accent="#262262", match-site="off". Click "View details" for full instructions.
  * Version:           1.5.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
@@ -18,18 +18,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Where the widget is hosted, and who to contact. Filled in when the zip is built by
 // `npm run package-plugin -- <worker URL> <contact email>`.
-// Can also be overridden in wp-config.php with define( 'FML_WIDGET_URL', '...' );
-if ( ! defined( 'FML_WIDGET_URL' ) ) {
-	define( 'FML_WIDGET_URL', '__WIDGET_URL__' );
+// Can also be overridden in wp-config.php with define( 'WYFML_WIDGET_URL', '...' );
+if ( ! defined( 'WYFML_WIDGET_URL' ) ) {
+	define( 'WYFML_WIDGET_URL', '__WIDGET_URL__' );
 }
-define( 'FML_VERSION', '1.5.0' );
-define( 'FML_SLUG', 'find-my-legislator' );
-define( 'FML_HOME', '__HOME_URL__' );
-define( 'FML_OPTION', 'fml_settings' );
+define( 'WYFML_VERSION', '1.5.0' );
+define( 'WYFML_SLUG', 'wy-find-my-legislator' );
+define( 'WYFML_HOME', '__HOME_URL__' );
+define( 'WYFML_OPTION', 'wyfml_settings' );
+define( 'WYFML_PREVIOUS_OPTION', 'fml_settings' );
+
+/**
+ * On activation, picks up settings saved under the earlier option name, if any.
+ */
+function wyfml_activate() {
+	$previous = get_option( WYFML_PREVIOUS_OPTION );
+	if ( false === get_option( WYFML_OPTION ) && is_array( $previous ) ) {
+		add_option( WYFML_OPTION, $previous );
+	}
+}
+register_activation_hook( __FILE__, 'wyfml_activate' );
 
 /*
  * ---------------------------------------------------------------------------
- * Site-wide defaults (Settings → Find My Legislator)
+ * Site-wide defaults (Settings → WY Find My Legislator)
  * ---------------------------------------------------------------------------
  */
 
@@ -38,7 +50,7 @@ define( 'FML_OPTION', 'fml_settings' );
  *
  * @return array
  */
-function fml_builtin_defaults() {
+function wyfml_builtin_defaults() {
 	return array(
 		'title'      => 'Find your Wyoming legislators',
 		'intro'      => 'Enter your home address to see who represents you in the Wyoming House and Senate.',
@@ -60,9 +72,9 @@ function fml_builtin_defaults() {
  *
  * @return array
  */
-function fml_settings() {
-	$saved = get_option( FML_OPTION, array() );
-	return array_merge( fml_builtin_defaults(), is_array( $saved ) ? $saved : array() );
+function wyfml_settings() {
+	$saved = get_option( WYFML_OPTION, array() );
+	return array_merge( wyfml_builtin_defaults(), is_array( $saved ) ? $saved : array() );
 }
 
 /**
@@ -70,16 +82,16 @@ function fml_settings() {
  *
  * @return array
  */
-function fml_default_attributes() {
-	$s     = fml_settings();
+function wyfml_default_attributes() {
+	$s     = wyfml_settings();
 	$attrs = array(
 		'title'      => $s['title'],
 		'intro'      => $s['intro'],
-		'button'     => '' !== $s['button'] ? $s['button'] : fml_builtin_defaults()['button'],
+		'button'     => '' !== $s['button'] ? $s['button'] : wyfml_builtin_defaults()['button'],
 		'collapsible' => $s['collapsible'] ? 'on' : 'off',
 		'collapsed'   => $s['collapsed'] ? 'on' : 'off',
 		'profile'     => $s['profile'] ? 'on' : 'off',
-		'profile-text' => '' !== $s['profile_text'] ? $s['profile_text'] : fml_builtin_defaults()['profile_text'],
+		'profile-text' => '' !== $s['profile_text'] ? $s['profile_text'] : wyfml_builtin_defaults()['profile_text'],
 		'contact'     => $s['contact'] ? 'on' : 'off',
 		'locate'     => $s['locate'] ? 'on' : 'off',
 		'suggest'    => $s['suggest'] ? 'on' : 'off',
@@ -102,12 +114,12 @@ function fml_default_attributes() {
  * @param array $atts Shortcode settings.
  * @return string
  */
-function fml_render( $atts = array() ) {
+function wyfml_render( $atts = array() ) {
 	$atts = is_array( $atts ) ? $atts : array();
 
 	wp_enqueue_script(
-		'find-my-legislator',
-		FML_WIDGET_URL,
+		'find-my-legislator', // shared handle, so the script never loads twice
+		WYFML_WIDGET_URL,
 		array(),
 		null, // no ?ver= so the hosted script always serves its latest version
 		array(
@@ -116,7 +128,7 @@ function fml_render( $atts = array() ) {
 		)
 	);
 
-	$settings = fml_default_attributes();
+	$settings = wyfml_default_attributes();
 	foreach ( $atts as $key => $value ) {
 		if ( is_int( $key ) ) { // bare word, e.g. [find_my_legislator locate]
 			$key   = $value;
@@ -132,61 +144,87 @@ function fml_render( $atts = array() ) {
 	foreach ( $settings as $key => $value ) {
 		$data .= sprintf( ' data-%s="%s"', $key, esc_attr( $value ) );
 	}
-	return '<div data-find-my-legislator' . $data . '></div>';
+	return '<div data-wy-find-my-legislator' . $data . '></div>';
 }
-add_shortcode( 'find_my_legislator', 'fml_render' );
+add_shortcode( 'find_my_legislator', 'wyfml_render' );
 
 /**
- * The "Find My Legislator" block, for the block editor.
+ * The "WY Find My Legislator" block, for the block editor.
  */
-function fml_register_block() {
-	register_block_type(
+function wyfml_register_block() {
+	$block = register_block_type(
 		__DIR__,
 		array(
-			'render_callback' => function ( $attributes ) {
-				// Only pass settings this block changes; everything else uses the site's defaults.
-				$settings = array();
-				if ( ! empty( $attributes['title'] ) ) {
-					$settings['title'] = $attributes['title'];
-				}
-				if ( ! empty( $attributes['intro'] ) ) {
-					$settings['intro'] = $attributes['intro'];
-				}
-				if ( ! empty( $attributes['button'] ) ) {
-					$settings['button'] = $attributes['button'];
-				}
-				if ( ! empty( $attributes['profileText'] ) ) {
-					$settings['profile-text'] = $attributes['profileText'];
-				}
-				foreach ( array( 'locate', 'suggest', 'collapsible', 'collapsed', 'profile', 'contact' ) as $name ) {
-					$mode = isset( $attributes[ $name . 'Mode' ] ) ? $attributes[ $name . 'Mode' ] : '';
-					if ( 'on' === $mode || 'off' === $mode ) {
-						$settings[ $name ] = $mode;
-					}
-				}
-				// Blocks saved by version 1.3 used on/off switches.
-				if ( ! isset( $settings['locate'] ) && ! empty( $attributes['locate'] ) ) {
-					$settings['locate'] = 'on';
-				}
-				if ( ! isset( $settings['suggest'] ) && isset( $attributes['suggest'] ) && false === $attributes['suggest'] ) {
-					$settings['suggest'] = 'off';
-				}
-				$inner = fml_render( $settings );
-				return '<div ' . get_block_wrapper_attributes() . '>' . $inner . '</div>';
-			},
+			'render_callback' => 'wyfml_render_block',
 		)
 	);
+
+	// Also draws blocks saved under the earlier name find-my-legislator/lookup,
+	// hidden from the block list.
+	$registry = WP_Block_Type_Registry::get_instance();
+	if ( $block && ! $registry->is_registered( 'find-my-legislator/lookup' ) ) {
+		register_block_type(
+			'find-my-legislator/lookup',
+			array(
+				'title'                 => $block->title,
+				'category'              => $block->category,
+				'icon'                  => $block->icon,
+				'attributes'            => $block->attributes,
+				'supports'              => array_merge( (array) $block->supports, array( 'inserter' => false ) ),
+				'editor_script'         => generate_block_asset_handle( 'wy-find-my-legislator/lookup', 'editorScript' ),
+				'render_callback'       => 'wyfml_render_block',
+			)
+		);
+	}
 }
-add_action( 'init', 'fml_register_block' );
+add_action( 'init', 'wyfml_register_block' );
+
+/**
+ * Draws a block on the page.
+ *
+ * @param array $attributes The block's settings.
+ * @return string
+ */
+function wyfml_render_block( $attributes ) {
+	// Only pass settings this block changes; everything else uses the site's defaults.
+	$settings = array();
+	if ( ! empty( $attributes['title'] ) ) {
+		$settings['title'] = $attributes['title'];
+	}
+	if ( ! empty( $attributes['intro'] ) ) {
+		$settings['intro'] = $attributes['intro'];
+	}
+	if ( ! empty( $attributes['button'] ) ) {
+		$settings['button'] = $attributes['button'];
+	}
+	if ( ! empty( $attributes['profileText'] ) ) {
+		$settings['profile-text'] = $attributes['profileText'];
+	}
+	foreach ( array( 'locate', 'suggest', 'collapsible', 'collapsed', 'profile', 'contact' ) as $name ) {
+		$mode = isset( $attributes[ $name . 'Mode' ] ) ? $attributes[ $name . 'Mode' ] : '';
+		if ( 'on' === $mode || 'off' === $mode ) {
+			$settings[ $name ] = $mode;
+		}
+	}
+	// Blocks saved by version 1.3 used on/off switches.
+	if ( ! isset( $settings['locate'] ) && ! empty( $attributes['locate'] ) ) {
+		$settings['locate'] = 'on';
+	}
+	if ( ! isset( $settings['suggest'] ) && isset( $attributes['suggest'] ) && false === $attributes['suggest'] ) {
+		$settings['suggest'] = 'off';
+	}
+	$inner = wyfml_render( $settings );
+	return '<div ' . get_block_wrapper_attributes() . '>' . $inner . '</div>';
+}
 
 /**
  * Gives the block editor this site's defaults, for its preview and labels.
  */
-function fml_block_editor_defaults() {
-	$handle = generate_block_asset_handle( 'find-my-legislator/lookup', 'editorScript' );
-	wp_add_inline_script( $handle, 'window.fmlDefaults = ' . wp_json_encode( fml_settings() ) . ';', 'before' );
+function wyfml_block_editor_defaults() {
+	$handle = generate_block_asset_handle( 'wy-find-my-legislator/lookup', 'editorScript' );
+	wp_add_inline_script( $handle, 'window.wyfmlDefaults = ' . wp_json_encode( wyfml_settings() ) . ';', 'before' );
 }
-add_action( 'enqueue_block_editor_assets', 'fml_block_editor_defaults' );
+add_action( 'enqueue_block_editor_assets', 'wyfml_block_editor_defaults' );
 
 /**
  * Saves the settings form, keeping only valid values.
@@ -194,7 +232,7 @@ add_action( 'enqueue_block_editor_assets', 'fml_block_editor_defaults' );
  * @param array $input Submitted values.
  * @return array
  */
-function fml_sanitize_settings( $input ) {
+function wyfml_sanitize_settings( $input ) {
 	$input  = is_array( $input ) ? $input : array();
 	$accent = isset( $input['accent'] ) ? sanitize_hex_color( trim( $input['accent'] ) ) : '';
 	return array(
@@ -214,26 +252,26 @@ function fml_sanitize_settings( $input ) {
 }
 
 /**
- * Registers the settings and adds Settings → Find My Legislator.
+ * Registers the settings and adds Settings → WY Find My Legislator.
  */
-function fml_register_settings() {
+function wyfml_register_settings() {
 	register_setting(
-		'fml',
-		FML_OPTION,
+		'wyfml',
+		WYFML_OPTION,
 		array(
 			'type'              => 'array',
-			'sanitize_callback' => 'fml_sanitize_settings',
-			'default'           => fml_builtin_defaults(),
+			'sanitize_callback' => 'wyfml_sanitize_settings',
+			'default'           => wyfml_builtin_defaults(),
 		)
 	);
 }
-add_action( 'admin_init', 'fml_register_settings' );
+add_action( 'admin_init', 'wyfml_register_settings' );
 
 /**
  * Adds the settings page to the Settings menu.
  */
-function fml_add_settings_page() {
-	$hook = add_options_page( 'Find My Legislator', 'Find My Legislator', 'manage_options', FML_SLUG, 'fml_settings_page' );
+function wyfml_add_settings_page() {
+	$hook = add_options_page( 'WY Find My Legislator', 'WY Find My Legislator', 'manage_options', WYFML_SLUG, 'wyfml_settings_page' );
 	add_action(
 		'admin_enqueue_scripts',
 		function ( $current ) use ( $hook ) {
@@ -241,57 +279,57 @@ function fml_add_settings_page() {
 				add_thickbox(); // for the "How to use" popup
 				wp_enqueue_style( 'wp-color-picker' );
 				wp_enqueue_script( 'wp-color-picker' );
-				wp_add_inline_script( 'wp-color-picker', 'jQuery(function($){$(".fml-color").wpColorPicker();});' );
+				wp_add_inline_script( 'wp-color-picker', 'jQuery(function($){$(".wyfml-color").wpColorPicker();});' );
 				// "Start collapsed" only applies when "Collapsible" is checked, and the
 				// link text only when the profile link is. Disabled fields aren't
 				// submitted, so they're enabled again just before saving.
 				wp_add_inline_script(
 					'wp-color-picker',
-					'jQuery(function($){function dep(on,field,box){on=$(on);field=$(field);box=$(box);function u(){var y=on.prop("checked");field.prop("disabled",!y);box.css("opacity",y?1:.5);}on.on("change",u);u();$("form").on("submit",function(){field.prop("disabled",false);});}dep("#fml-collapsible","#fml-collapsed",$("#fml-collapsed").closest("label"));dep("#fml-profile","#fml-profile-text","#fml-profile-text-row");});'
+					'jQuery(function($){function dep(on,field,box){on=$(on);field=$(field);box=$(box);function u(){var y=on.prop("checked");field.prop("disabled",!y);box.css("opacity",y?1:.5);}on.on("change",u);u();$("form").on("submit",function(){field.prop("disabled",false);});}dep("#wyfml-collapsible","#wyfml-collapsed",$("#wyfml-collapsed").closest("label"));dep("#wyfml-profile","#wyfml-profile-text","#wyfml-profile-text-row");});'
 				);
 			}
 		}
 	);
 }
-add_action( 'admin_menu', 'fml_add_settings_page' );
+add_action( 'admin_menu', 'wyfml_add_settings_page' );
 
 /**
  * The settings page.
  */
-function fml_settings_page() {
+function wyfml_settings_page() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
-	$s       = fml_settings();
-	$builtin = fml_builtin_defaults();
+	$s       = wyfml_settings();
+	$builtin = wyfml_builtin_defaults();
 	$name    = function ( $key ) {
-		return esc_attr( FML_OPTION . '[' . $key . ']' );
+		return esc_attr( WYFML_OPTION . '[' . $key . ']' );
 	};
 	?>
 	<div class="wrap">
-		<h1>Find My Legislator</h1>
-		<p>These settings apply to every Find My Legislator lookup on this site. A single page can still use different settings in its shortcode or block. See <?php echo fml_details_link( 'How to use' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with escaping ?>.</p>
+		<h1>WY Find My Legislator</h1>
+		<p>These settings apply to every WY Find My Legislator lookup on this site. A single page can still use different settings in its shortcode or block. See <?php echo wyfml_details_link( 'How to use' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with escaping ?>.</p>
 		<form method="post" action="options.php">
-			<?php settings_fields( 'fml' ); ?>
+			<?php settings_fields( 'wyfml' ); ?>
 			<table class="form-table" role="presentation">
 				<tr>
-					<th scope="row"><label for="fml-title">Heading</label></th>
+					<th scope="row"><label for="wyfml-title">Heading</label></th>
 					<td>
-						<input name="<?php echo $name( 'title' ); // phpcs:ignore ?>" id="fml-title" type="text" class="regular-text" value="<?php echo esc_attr( $s['title'] ); ?>">
+						<input name="<?php echo $name( 'title' ); // phpcs:ignore ?>" id="wyfml-title" type="text" class="regular-text" value="<?php echo esc_attr( $s['title'] ); ?>">
 						<p class="description">Leave empty to show no heading. Standard: <?php echo esc_html( $builtin['title'] ); ?></p>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="fml-intro">Intro sentence</label></th>
+					<th scope="row"><label for="wyfml-intro">Intro sentence</label></th>
 					<td>
-						<input name="<?php echo $name( 'intro' ); // phpcs:ignore ?>" id="fml-intro" type="text" class="large-text" value="<?php echo esc_attr( $s['intro'] ); ?>">
+						<input name="<?php echo $name( 'intro' ); // phpcs:ignore ?>" id="wyfml-intro" type="text" class="large-text" value="<?php echo esc_attr( $s['intro'] ); ?>">
 						<p class="description">Shown under the heading. Leave empty to show none. Standard: <?php echo esc_html( $builtin['intro'] ); ?></p>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="fml-button">Button text</label></th>
+					<th scope="row"><label for="wyfml-button">Button text</label></th>
 					<td>
-						<input name="<?php echo $name( 'button' ); // phpcs:ignore ?>" id="fml-button" type="text" class="regular-text" value="<?php echo esc_attr( $s['button'] ); ?>">
+						<input name="<?php echo $name( 'button' ); // phpcs:ignore ?>" id="wyfml-button" type="text" class="regular-text" value="<?php echo esc_attr( $s['button'] ); ?>">
 						<p class="description">Leave empty to use the standard text: <?php echo esc_html( $builtin['button'] ); ?></p>
 					</td>
 				</tr>
@@ -299,8 +337,8 @@ function fml_settings_page() {
 					<th scope="row">Options</th>
 					<td>
 						<fieldset>
-							<label><input name="<?php echo $name( 'collapsible' ); // phpcs:ignore ?>" id="fml-collapsible" type="checkbox" value="1" <?php checked( $s['collapsible'] ); ?>> Collapsible: the heading and intro become a bar with a + that opens and closes the lookup</label><br>
-							<label style="margin-left:1.8em"><input name="<?php echo $name( 'collapsed' ); // phpcs:ignore ?>" id="fml-collapsed" type="checkbox" value="1" <?php checked( $s['collapsed'] ); ?>> Start collapsed (otherwise it starts open)</label><br>
+							<label><input name="<?php echo $name( 'collapsible' ); // phpcs:ignore ?>" id="wyfml-collapsible" type="checkbox" value="1" <?php checked( $s['collapsible'] ); ?>> Collapsible: the heading and intro become a bar with a + that opens and closes the lookup</label><br>
+							<label style="margin-left:1.8em"><input name="<?php echo $name( 'collapsed' ); // phpcs:ignore ?>" id="wyfml-collapsed" type="checkbox" value="1" <?php checked( $s['collapsed'] ); ?>> Start collapsed (otherwise it starts open)</label><br>
 							<label><input name="<?php echo $name( 'suggest' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['suggest'] ); ?>> Suggest addresses while visitors type</label><br>
 							<label><input name="<?php echo $name( 'locate' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['locate'] ); ?>> Show "Use my current location", so visitors can use their device's location instead of typing an address</label><br>
 							<label><input name="<?php echo $name( 'match_site' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['match_site'] ); ?>> Make the button match this site's buttons</label>
@@ -313,19 +351,19 @@ function fml_settings_page() {
 						<fieldset>
 							<label><input name="<?php echo $name( 'contact' ); // phpcs:ignore ?>" type="checkbox" value="1" <?php checked( $s['contact'] ); ?>> Show each legislator's official email address and phone number</label>
 							<p class="description" style="margin:0 0 .6em 1.8em">The email opens the visitor's email app. On phones, the number can be tapped to call.</p>
-							<label><input name="<?php echo $name( 'profile' ); // phpcs:ignore ?>" id="fml-profile" type="checkbox" value="1" <?php checked( $s['profile'] ); ?>> Link to each legislator's wyoleg.gov profile (opens in a new tab)</label>
-							<div id="fml-profile-text-row" style="margin:.4em 0 0 1.8em">
-								<label for="fml-profile-text">Link text</label><br>
-								<input name="<?php echo $name( 'profile_text' ); // phpcs:ignore ?>" id="fml-profile-text" type="text" class="regular-text" value="<?php echo esc_attr( $s['profile_text'] ); ?>">
+							<label><input name="<?php echo $name( 'profile' ); // phpcs:ignore ?>" id="wyfml-profile" type="checkbox" value="1" <?php checked( $s['profile'] ); ?>> Link to each legislator's wyoleg.gov profile (opens in a new tab)</label>
+							<div id="wyfml-profile-text-row" style="margin:.4em 0 0 1.8em">
+								<label for="wyfml-profile-text">Link text</label><br>
+								<input name="<?php echo $name( 'profile_text' ); // phpcs:ignore ?>" id="wyfml-profile-text" type="text" class="regular-text" value="<?php echo esc_attr( $s['profile_text'] ); ?>">
 								<p class="description">Leave empty to use: <?php echo esc_html( $builtin['profile_text'] ); ?></p>
 							</div>
 						</fieldset>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="fml-accent">Link color</label></th>
+					<th scope="row"><label for="wyfml-accent">Link color</label></th>
 					<td>
-						<input name="<?php echo $name( 'accent' ); // phpcs:ignore ?>" id="fml-accent" type="text" class="fml-color" value="<?php echo esc_attr( $s['accent'] ); ?>">
+						<input name="<?php echo $name( 'accent' ); // phpcs:ignore ?>" id="wyfml-accent" type="text" class="wyfml-color" value="<?php echo esc_attr( $s['accent'] ); ?>">
 						<p class="description">Leave empty to use the color of this site's buttons. Also sets the button color on pages with no other buttons.</p>
 					</td>
 				</tr>
@@ -336,7 +374,7 @@ function fml_settings_page() {
 		<h2>Preview</h2>
 		<p>How the lookup looks with the saved settings. On your pages, its button copies your site's button style.</p>
 		<div style="max-width:720px;background:#fff;padding:16px;border:1px solid #c3c4c7">
-			<?php echo fml_render( array() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in fml_render ?>
+			<?php echo wyfml_render( array() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in wyfml_render ?>
 		</div>
 	</div>
 	<?php
@@ -357,7 +395,7 @@ function fml_settings_page() {
  *
  * @return array
  */
-function fml_details_sections() {
+function wyfml_details_sections() {
 	$description = <<<'HTML'
 <p>Visitors type their home address and see their Wyoming House and Senate legislators, with photos and links to their official wyoleg.gov profiles. Add it to as many pages as you like.</p>
 <p>Legislator information comes from the Wyoming Legislature and updates daily, including when a new legislature takes office. District boundaries are the official US Census Bureau maps. The button automatically copies the style of the buttons already on your site.</p>
@@ -365,10 +403,10 @@ function fml_details_sections() {
 <ul>
 <li><strong>Page builders</strong> (Beaver Builder, Elementor, Divi and others): add the builder's <strong>Shortcode</strong> element, or its <strong>HTML</strong> or <strong>Code</strong> element, and paste <code>[find_my_legislator]</code> into it. Some builders show it blank while you edit; it appears on the published page.</li>
 <li><strong>Classic Editor:</strong> type <code>[find_my_legislator]</code> on its own line.</li>
-<li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
+<li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>WY Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
 </ul>
 <h3>Customizing it</h3>
-<p><strong>For the whole site:</strong> go to <strong>Settings &rarr; Find My Legislator</strong> to set the heading, intro sentence, button text, collapsible layout, legislator contact details, link color, and whether to show address suggestions and "Use my current location". Every lookup on the site uses these.</p>
+<p><strong>For the whole site:</strong> go to <strong>Settings &rarr; WY Find My Legislator</strong> to set the heading, intro sentence, button text, collapsible layout, legislator contact details, link color, and whether to show address suggestions and "Use my current location". Every lookup on the site uses these.</p>
 <p><strong>For one page:</strong> add settings inside the shortcode's brackets. They override the site settings for that placement. Leave out any you don't need.</p>
 <ul>
 <li><code>title="Who represents you?"</code> replaces the heading. <code>title=""</code> hides it.</li>
@@ -391,7 +429,7 @@ HTML;
 	$installation = <<<'HTML'
 <ol>
 <li>Go to <strong>Plugins &rarr; Add New Plugin</strong> and click <strong>Upload Plugin</strong>.</li>
-<li>Choose the <code>find-my-legislator-…zip</code> file and click <strong>Install Now</strong>.</li>
+<li>Choose the <code>wy-find-my-legislator-…zip</code> file and click <strong>Install Now</strong>.</li>
 <li>Click <strong>Activate Plugin</strong>.</li>
 </ol>
 <p>To update, upload the new zip the same way and choose <strong>Replace current with uploaded</strong>. Pages already using the lookup keep working.</p>
@@ -400,7 +438,7 @@ HTML;
 
 	$faq = <<<'HTML'
 <h4>The page shows the text [find_my_legislator] instead of the lookup.</h4>
-<p>The plugin isn't active. Go to <strong>Plugins &rarr; Installed Plugins</strong> and click <strong>Activate</strong> under Find My Legislator. Also check the spelling: underscores and square brackets.</p>
+<p>The plugin isn't active. Go to <strong>Plugins &rarr; Installed Plugins</strong> and click <strong>Activate</strong> under WY Find My Legislator. Also check the spelling: underscores and square brackets.</p>
 <h4>The lookup is blank while I'm editing the page.</h4>
 <p>That's normal. Preview the page, or view it after publishing.</p>
 <h4>There's too much space above or below it.</h4>
@@ -421,7 +459,7 @@ HTML;
 <h4>1.4.1</h4>
 <ul><li>Instructions now cover any page builder (such as Beaver Builder, Elementor or Divi), using its Shortcode, HTML or Code element.</li></ul>
 <h4>1.4.0</h4>
-<ul><li>Site-wide defaults under <strong>Settings &rarr; Find My Legislator</strong>, with a preview.</li><li>Change the search button's text (<code>button="…"</code>).</li><li>A collapsible layout that opens with a + (<code>collapsible="on"</code>), starting closed or open (<code>collapsed="off"</code>).</li><li>Block settings can now follow the site defaults or turn an option on or off for one block.</li></ul>
+<ul><li>Site-wide defaults under <strong>Settings &rarr; WY Find My Legislator</strong>, with a preview.</li><li>Change the search button's text (<code>button="…"</code>).</li><li>A collapsible layout that opens with a + (<code>collapsible="on"</code>), starting closed or open (<code>collapsed="off"</code>).</li><li>Block settings can now follow the site defaults or turn an option on or off for one block.</li></ul>
 <h4>1.3.0</h4>
 <ul><li>Address suggestions while typing (turn off with <code>suggest="off"</code>), and an &times; to clear the address box.</li></ul>
 <h4>1.2.0</h4>
@@ -448,26 +486,26 @@ HTML;
  * @param object             $args   Request arguments, including the plugin slug.
  * @return false|object|array
  */
-function fml_plugins_api( $result, $action, $args ) {
-	if ( 'plugin_information' !== $action || ! is_object( $args ) || empty( $args->slug ) || FML_SLUG !== $args->slug ) {
+function wyfml_plugins_api( $result, $action, $args ) {
+	if ( 'plugin_information' !== $action || ! is_object( $args ) || empty( $args->slug ) || WYFML_SLUG !== $args->slug ) {
 		return $result;
 	}
 	return (object) array(
-		'name'          => 'Find My Legislator',
-		'slug'          => FML_SLUG,
-		'version'       => FML_VERSION,
+		'name'          => 'WY Find My Legislator',
+		'slug'          => WYFML_SLUG,
+		'version'       => WYFML_VERSION,
 		'author'        => '<a href="https://tommusselman.com">Tom Musselman</a>',
-		'homepage'      => FML_HOME,
+		'homepage'      => WYFML_HOME,
 		'requires'      => '5.8',
 		'requires_php'  => '7.4',
 		'tested'        => '6.9',
-		'last_updated'  => '2026-12-08',
-		'sections'      => fml_details_sections(),
+		'last_updated'  => '2026-12-14',
+		'sections'      => wyfml_details_sections(),
 		'download_link' => '',
 		'banners'       => array(),
 	);
 }
-add_filter( 'plugins_api', 'fml_plugins_api', 20, 3 );
+add_filter( 'plugins_api', 'wyfml_plugins_api', 20, 3 );
 
 /**
  * Link that opens the details popup.
@@ -475,13 +513,13 @@ add_filter( 'plugins_api', 'fml_plugins_api', 20, 3 );
  * @param string $label Link text.
  * @return string
  */
-function fml_details_link( $label ) {
-	$url = self_admin_url( 'plugin-install.php?tab=plugin-information&plugin=' . FML_SLUG . '&TB_iframe=true&width=772&height=700' );
+function wyfml_details_link( $label ) {
+	$url = self_admin_url( 'plugin-install.php?tab=plugin-information&plugin=' . WYFML_SLUG . '&TB_iframe=true&width=772&height=700' );
 	return sprintf(
 		'<a href="%s" class="thickbox open-plugin-details-modal" aria-label="%s" data-title="%s">%s</a>',
 		esc_url( $url ),
-		esc_attr( 'More information about Find My Legislator' ),
-		esc_attr( 'Find My Legislator' ),
+		esc_attr( 'More information about WY Find My Legislator' ),
+		esc_attr( 'WY Find My Legislator' ),
 		esc_html( $label )
 	);
 }
@@ -493,13 +531,13 @@ function fml_details_link( $label ) {
  * @param string $file  The plugin these links belong to.
  * @return array
  */
-function fml_row_meta( $links, $file ) {
+function wyfml_row_meta( $links, $file ) {
 	if ( plugin_basename( __FILE__ ) === $file ) {
-		$links[] = fml_details_link( 'View details' );
+		$links[] = wyfml_details_link( 'View details' );
 	}
 	return $links;
 }
-add_filter( 'plugin_row_meta', 'fml_row_meta', 10, 2 );
+add_filter( 'plugin_row_meta', 'wyfml_row_meta', 10, 2 );
 
 /**
  * "How to use" next to Deactivate.
@@ -507,12 +545,12 @@ add_filter( 'plugin_row_meta', 'fml_row_meta', 10, 2 );
  * @param array $links Action links.
  * @return array
  */
-function fml_action_links( $links ) {
+function wyfml_action_links( $links ) {
 	array_unshift(
 		$links,
-		sprintf( '<a href="%s">Settings</a>', esc_url( admin_url( 'options-general.php?page=' . FML_SLUG ) ) ),
-		fml_details_link( 'How to use' )
+		sprintf( '<a href="%s">Settings</a>', esc_url( admin_url( 'options-general.php?page=' . WYFML_SLUG ) ) ),
+		wyfml_details_link( 'How to use' )
 	);
 	return $links;
 }
-add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'fml_action_links' );
+add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'wyfml_action_links' );

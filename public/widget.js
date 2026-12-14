@@ -1,10 +1,10 @@
 /*!
- * Find My Wyoming Legislator widget
+ * WY Find My Legislator widget
  *
  * Embed anywhere with:
  *   <script src="https://YOUR-WORKER/widget.js" async></script>
  * It appears where the tag is placed. Or put
- *   <div data-find-my-legislator></div>
+ *   <div data-wy-find-my-legislator></div>
  * wherever you want it (as many as you like) and load the script once.
  *
  * Optional attributes on the <div> (or on the <script> tag):
@@ -777,7 +777,9 @@
   }
 
   function mountAll() {
-    var hosts = document.querySelectorAll('[data-find-my-legislator], .find-my-legislator');
+    var hosts = document.querySelectorAll(
+      '[data-wy-find-my-legislator], .wy-find-my-legislator, [data-find-my-legislator], .find-my-legislator',
+    );
     for (var i = 0; i < hosts.length; i++) mount(hosts[i]);
     return hosts.length;
   }
@@ -798,6 +800,6 @@
   else run();
 
   // For pages that add placeholders later (e.g. the demo page's settings preview):
-  // window.FindMyLegislator.mount() draws any that aren't drawn yet.
-  window.FindMyLegislator = { mount: mountAll };
+  // window.WYFindMyLegislator.mount() draws any that aren't drawn yet.
+  window.WYFindMyLegislator = window.FindMyLegislator = { mount: mountAll };
 })();
