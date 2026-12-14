@@ -1,14 +1,14 @@
 {
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
-	"name": "wy-find-my-legislator/lookup",
+	"name": "find-my-legislator/lookup",
 	"version": "1.5.0",
-	"title": "WY Find My Legislator",
+	"title": "Find My Legislator",
 	"category": "widgets",
 	"icon": "groups",
 	"description": "Visitors type their address to see their Wyoming House and Senate legislators.",
 	"keywords": [ "legislator", "representative", "senator", "district", "wyoming", "address" ],
-	"textdomain": "wy-find-my-legislator",
+	"textdomain": "find-my-legislator",
 	"attributes": {
 		"title": { "type": "string", "default": "" },
 		"intro": { "type": "string", "default": "" },

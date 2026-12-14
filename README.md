@@ -1,4 +1,4 @@
-# WY Find My Legislator
+# Find My Legislator
 
 An address lookup for Wyoming legislators that you can add to any website. A visitor
 enters a home address, or optionally uses their device's location, and sees their
@@ -81,7 +81,7 @@ powers the address suggestions; without it, typed searches still work.
 9. **Offer the WordPress plugin** (optional): copy `plugin.config.example.json` to
    `plugin.config.json` and fill in your Worker's address and contact email. Git
    ignores that file. From then on, every `npm run deploy` builds
-   `wy-find-my-legislator-<version>.zip` with those built in, and the demo page shows a
+   `find-my-legislator-<version>.zip` with those built in, and the demo page shows a
    download button with install steps. Cloudflare only uploads the zip when the plugin
    has actually changed. Without the file, deploys skip the plugin, and the demo page
    has no download.
@@ -109,10 +109,10 @@ that domain too.
 - **Page builders** (Beaver Builder, Elementor, Divi and others): paste `[find_my_legislator]` into the builder's **Shortcode**, **HTML** or
   **Code** element.
 - **Classic Editor:** type `[find_my_legislator]` on its own line.
-- **Block editor:** add the **WY Find My Legislator** block.
+- **Block editor:** add the **Find My Legislator** block.
 
 Site-wide defaults (heading, intro, button text, collapsible layout, suggestions, location, link color, button style) are
-under **Settings → WY Find My Legislator**, with a live preview. A shortcode or block can
+under **Settings → Find My Legislator**, with a live preview. A shortcode or block can
 still override them for one placement. The plugin's **View details** link, on the Plugins
 screen, shows site editors the full instructions. To update the plugin, upload a new zip and choose **Replace current with
 uploaded**.
@@ -124,7 +124,7 @@ uploaded**.
 ```
 
 The widget appears where the tag is placed. For several on one page, put
-`<div data-wy-find-my-legislator></div>` wherever you want one and load the script once.
+`<div data-find-my-legislator></div>` wherever you want one and load the script once.
 
 ### Options
 

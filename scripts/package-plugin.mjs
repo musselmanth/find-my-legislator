@@ -2,13 +2,13 @@
 //
 // Usage:
 //   npm run package-plugin -- <worker URL> <contact email> [zip name]
-//     e.g. npm run package-plugin -- https://wy-find-my-legislator.example.workers.dev you@example.org
-//     Output: dist/wy-find-my-legislator-<version>.zip (version from the plugin header), or dist/<zip name>
+//     e.g. npm run package-plugin -- https://find-my-legislator.example.workers.dev you@example.org
+//     Output: dist/find-my-legislator-<version>.zip (version from the plugin header), or dist/<zip name>
 //
 //   npm run package-plugin -- --site
 //     Reads the address and email from plugin.config.json (see plugin.config.example.json),
 //     writes the zip to dist/, and also publishes it on the demo page:
-//     public/downloads/wy-find-my-legislator-<version>.zip plus public/downloads/plugin.json.
+//     public/downloads/find-my-legislator-<version>.zip plus public/downloads/plugin.json.
 //     `npm run deploy` runs this before every deploy.
 //
 // The contact email appears in the plugin's "View details" popup, for people
@@ -23,7 +23,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const src = join(root, 'wordpress-plugin', 'wy-find-my-legislator');
+const src = join(root, 'wordpress-plugin', 'find-my-legislator');
 const dist = join(root, 'dist');
 const downloads = join(root, 'public', 'downloads');
 const usage =
@@ -60,16 +60,16 @@ if (!contact || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(contact
 const home = new URL(workerArg).origin;
 const widgetUrl = new URL('/widget.js', home).href;
 
-const version = (readFileSync(join(src, 'wy-find-my-legislator.php'), 'utf8').match(/^\s*\*\s*Version:\s*([0-9][0-9A-Za-z.-]*)/m) || [])[1];
-if (!version) throw new Error('No "Version:" found in wy-find-my-legislator.php');
-const zipName = zipArg || `wy-find-my-legislator-${version}.zip`;
+const version = (readFileSync(join(src, 'find-my-legislator.php'), 'utf8').match(/^\s*\*\s*Version:\s*([0-9][0-9A-Za-z.-]*)/m) || [])[1];
+if (!version) throw new Error('No "Version:" found in find-my-legislator.php');
+const zipName = zipArg || `find-my-legislator-${version}.zip`;
 
 const fill = { __WIDGET_URL__: widgetUrl, __HOME_URL__: home, __CONTACT_EMAIL__: contact };
 const files = {};
 const FIXED_TIME = new Date('2026-01-01T00:00:00Z'); // same bytes every build, so unchanged zips aren't re-uploaded
 for (const name of readdirSync(src).sort()) {
   let content = readFileSync(join(src, name));
-  if (name === 'wy-find-my-legislator.php') {
+  if (name === 'find-my-legislator.php') {
     let php = content.toString('utf8');
     for (const [placeholder, value] of Object.entries(fill)) {
       if (!php.includes(placeholder)) throw new Error(`placeholder ${placeholder} not found`);
@@ -77,7 +77,7 @@ for (const name of readdirSync(src).sort()) {
     }
     content = Buffer.from(php);
   }
-  files[`wy-find-my-legislator/${name}`] = [new Uint8Array(content), { mtime: FIXED_TIME }];
+  files[`find-my-legislator/${name}`] = [new Uint8Array(content), { mtime: FIXED_TIME }];
 }
 const zip = zipSync(files, { level: 9, mtime: FIXED_TIME });
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WY Find My Legislator</title>
+  <title>Find My Wyoming Legislator</title>
   <meta name="description" content="An address lookup for Wyoming House and Senate legislators that can be added to any website.">
   <style>
     :root { --ink: #1d2430; --muted: #5b6573; --line: #dde2e8; --soft: #f5f7f9; --accent: #1f4e79; }
@@ -77,7 +77,7 @@
 </head>
 <body>
 <main>
-  <h1>WY Find My Legislator</h1>
+  <h1>Find My Wyoming Legislator</h1>
   <p class="lede">A lookup you can add to any web page. Visitors enter their home address and see their Wyoming House and Senate legislators, with photos and links to their official profiles.</p>
 
   <section class="access" aria-labelledby="access-title">
@@ -96,8 +96,8 @@
           <li>Download the plugin. Keep it as a <strong>.zip</strong> file; don't unzip it.</li>
           <li>In WordPress, go to <strong>Plugins → Add New Plugin</strong> and click <strong>Upload Plugin</strong> at the top.</li>
           <li>Choose the zip file, click <strong>Install Now</strong>, then <strong>Activate Plugin</strong>.</li>
-          <li>Optional: set the heading, button text and other options for your whole site under <strong>Settings → WY Find My Legislator</strong>.</li>
-          <li>Add it to a page: paste <code>[find_my_legislator]</code> where you want it, or in the block editor, add the <strong>WY Find My Legislator</strong> block. More below.</li>
+          <li>Optional: set the heading, button text and other options for your whole site under <strong>Settings → Find My Legislator</strong>.</li>
+          <li>Add it to a page: paste <code>[find_my_legislator]</code> where you want it, or in the block editor, add the <strong>Find My Legislator</strong> block. More below.</li>
         </ol>
         <p><strong>Updating:</strong> upload the new zip the same way and choose <strong>Replace current with uploaded</strong>. Your settings and pages stay as they are.</p>
         <p><strong>Got a folder instead of a zip?</strong> Some browsers, like Safari on a Mac, unzip downloads automatically. Right-click the folder and choose <strong>Compress</strong> to turn it back into a zip.</p>
@@ -106,7 +106,7 @@
   </section>
 
   <!-- Starts with a placeholder so the widget never draws itself at the script tag instead. -->
-  <div id="preview"><div data-wy-find-my-legislator></div></div>
+  <div id="preview"><div data-find-my-legislator></div></div>
 
   <section class="builder" aria-labelledby="builder-title">
     <h2 id="builder-title">Customize it</h2>
@@ -155,7 +155,7 @@
     </div>
     <div class="output" role="tabpanel" id="panel-wp" aria-labelledby="tab-wp">
       <pre><code id="out-wp"></code></pre>
-      <p>Needs the WY Find My Legislator plugin. Paste it into your page builder's <strong>Shortcode</strong> or <strong>HTML</strong> element, or on its own line in the Classic Editor. Settings you leave unchanged follow the plugin's site settings (<strong>Settings → WY Find My Legislator</strong>).</p>
+      <p>Needs the Find My Legislator plugin. Paste it into your page builder's <strong>Shortcode</strong> or <strong>HTML</strong> element, or on its own line in the Classic Editor. Settings you leave unchanged follow the plugin's site settings (<strong>Settings → Find My Legislator</strong>).</p>
       <div class="copy-row"><button type="button" class="copy" data-target="out-wp">Copy shortcode</button><span class="copied" aria-live="polite"></span> <button type="button" class="reset">Reset settings</button></div>
     </div>
     <div class="output" role="tabpanel" id="panel-js" aria-labelledby="tab-js" hidden>
@@ -172,8 +172,8 @@
   <ul>
     <li><strong>Page builders</strong> (Beaver Builder, Elementor, Divi and others): add the builder's <strong>Shortcode</strong> element, or its <strong>HTML</strong> or <strong>Code</strong> element, and paste the shortcode into it. Some builders show it blank while you edit; it appears on the published page.</li>
     <li><strong>Classic Editor:</strong> paste the shortcode on its own line.</li>
-    <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>WY Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
-    <li><strong>Site-wide settings:</strong> go to <strong>Settings → WY Find My Legislator</strong> to set defaults for every lookup on your site.</li>
+    <li><strong>Block editor:</strong> click <strong>+</strong>, search for <strong>legislator</strong>, and add the <strong>Find My Legislator</strong> block. Its settings are in the panel on the right.</li>
+    <li><strong>Site-wide settings:</strong> go to <strong>Settings → Find My Legislator</strong> to set defaults for every lookup on your site.</li>
   </ul>
 
   <h3>Any other website</h3>
@@ -225,8 +225,8 @@
 
     document.getElementById('snippet').textContent = '<script src="' + src + '" async><\/script>';
     $('snippet-multi').textContent =
-      '<div data-wy-find-my-legislator data-title="Find your legislators"></div>\n' +
-      '<div data-wy-find-my-legislator data-collapsible="on"></div>\n\n' +
+      '<div data-find-my-legislator data-title="Find your legislators"></div>\n' +
+      '<div data-find-my-legislator data-collapsible="on"></div>\n\n' +
       '<script src="' + src + '" async><\/script>';
 
     // ---- Settings builder -------------------------------------------------
@@ -299,10 +299,10 @@
       clearTimeout(previewTimer);
       previewTimer = setTimeout(function () {
         var host = document.createElement('div');
-        host.setAttribute('data-wy-find-my-legislator', '');
+        host.setAttribute('data-find-my-legislator', '');
         settings.forEach(function (s) { host.setAttribute('data-' + s[0], s[1]); });
         $('preview').replaceChildren(host);
-        if (window.WYFindMyLegislator) window.WYFindMyLegislator.mount();
+        if (window.FindMyLegislator) window.FindMyLegislator.mount();
       }, 200);
     }
     $('settings').addEventListener('input', update);
@@ -369,8 +369,8 @@
       }
       var a = $('contact');
       a.textContent = info.contactEmail;
-      a.href = 'mailto:' + info.contactEmail + '?subject=' + encodeURIComponent('WY Find My Legislator access') +
-        '&body=' + encodeURIComponent('Please approve this website for the WY Find My Legislator lookup:\n\n');
+      a.href = 'mailto:' + info.contactEmail + '?subject=' + encodeURIComponent('Find My Legislator access') +
+        '&body=' + encodeURIComponent('Please approve this website for the Find My Legislator lookup:\n\n');
     }).catch(function () {});
     // The plugin download, published by `npm run deploy` (see scripts/package-plugin.mjs).
     fetch('/downloads/plugin.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {

@@ -1,4 +1,4 @@
-=== WY Find My Legislator ===
+=== Find My Legislator ===
 Requires at least: 5.8
 Tested up to: 6.9
 Stable tag: 1.5.0
@@ -9,7 +9,7 @@ Visitors type their address to see their Wyoming House and Senate legislators.
 == How to use ==
 
 In the page editor, click the + button, search for "legislator", and add the
-"WY Find My Legislator" block. Publish or update the page. That's it.
+"Find My Legislator" block. Publish or update the page. That's it.
 
 You can add it to as many pages as you like. To change the heading or the
 intro sentence, select the block and use the "Text" panel on the right.
@@ -23,7 +23,7 @@ In a page builder (such as Beaver Builder, Elementor or Divi), paste it into the
 or Code element.
 
 Site-wide settings (heading, intro, button text, collapsible layout, suggestions, "Use my current location",
-link color, button style) are under Settings > WY Find My Legislator, with a
+link color, button style) are under Settings > Find My Legislator, with a
 preview. Every lookup on the site uses them.
 
 To change one placement only, add settings to its shortcode:
@@ -45,7 +45,6 @@ Example:
 
 The same instructions are under "View details" on the Plugins screen.
 
-
 == Where the information comes from ==
 
 Legislator names, photos and links come from the Wyoming Legislature
@@ -62,7 +61,7 @@ seated. District boundaries are the official US Census Bureau maps.
 * Instructions now cover any page builder (such as Beaver Builder, Elementor or Divi), using its Shortcode, HTML or Code element.
 
 = 1.4.0 =
-* Site-wide defaults under Settings > WY Find My Legislator, with a preview.
+* Site-wide defaults under Settings > Find My Legislator, with a preview.
 * Change the search button's text (button="...").
 * Collapsible layout that opens with a + (collapsible="on"), starting closed or open (collapsed="off").
 * Block settings can follow the site defaults or turn an option on or off for one block.
