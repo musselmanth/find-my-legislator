@@ -2,13 +2,17 @@ import { loadDistricts, findDistricts } from './districts.js';
 import { getRoster, refreshRoster } from './roster.js';
 import { outsideWyoming } from './address.js';
 
-const GEOCODE_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
-const AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
-const PLACE_URL = 'https://places.googleapis.com/v1/places/';
-// Result types precise enough to pin one house (not a whole town or road).
-const PRECISE_TYPES = ['street_address', 'premise', 'subpremise', 'establishment', 'point_of_interest'];
-const PRECISE_LOCATIONS = ['ROOFTOP', 'RANGE_INTERPOLATED'];
+// Esri's World Geocoding Service, non-stored geocoding: results are used for
+// this one lookup and never saved (storing them needs Esri's paid "stored" tier).
+const ESRI_URL = 'https://geocode-api.arcgis.com/arcgis/rest/services/World/GeocodeServer';
+// Result types precise enough to pin one house (not a whole street, town or ZIP code).
+const PRECISE_TYPES = ['PointAddress', 'Subaddress', 'StreetAddress', 'StreetAddressExt', 'POI'];
 const WY_BOUNDS = { minLat: 40.99, maxLat: 45.01, minLng: -111.06, maxLng: -104.05 };
+const WY_EXTENT = JSON.stringify({
+  xmin: WY_BOUNDS.minLng, ymin: WY_BOUNDS.minLat, xmax: WY_BOUNDS.maxLng, ymax: WY_BOUNDS.maxLat,
+  spatialReference: { wkid: 4326 },
+});
+const NOT_FOUND = "We couldn't find that address. Please check it, include the town, and try again.";
 
 class UserError extends Error {
   constructor(message, status = 400) {
@@ -56,51 +60,110 @@ function json(body, status, origin, extraHeaders = {}) {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-async function geocode(address, env, ctx) {
-  if (!env.GOOGLE_MAPS_API_KEY) throw new Error('GOOGLE_MAPS_API_KEY is not set');
+// Esri access. With OAuth credentials (ESRI_CLIENT_ID + ESRI_CLIENT_SECRET), the
+// Worker gets its own access token, good for 2 weeks, and renews it before it
+// runs out, so nothing ever needs renewing by hand. Otherwise it uses
+// ESRI_API_KEY, which Esri caps at one year.
+const ESRI_TOKEN_URL = 'https://www.arcgis.com/sharing/rest/oauth2/token';
+const TOKEN_KV_KEY = 'esri-token'; // shared by every Worker instance
+const RENEW_BEFORE_MS = 24 * 60 * 60 * 1000; // get a new token a day before expiry
+let memoToken = null; // { token, expires }
 
-  // Google allows caching geocodes for up to 30 days. (The Cache API only
-  // takes effect on a custom domain, not on *.workers.dev.)
-  const normalized = address.toLowerCase().replace(/[^a-z0-9#]+/g, ' ').trim();
-  const cacheKey = new Request(`https://geocode-cache.invalid/?a=${encodeURIComponent(normalized)}`);
-  const cache = caches.default;
-  const hit = await cache.match(cacheKey);
-  if (hit) return hit.json();
-
-  const url = new URL(GEOCODE_URL);
-  url.searchParams.set('address', address);
-  url.searchParams.set('components', 'country:US|administrative_area:WY');
-  url.searchParams.set('key', env.GOOGLE_MAPS_API_KEY);
-  const res = await fetch(url);
-  const data = await res.json();
-  if (data.status === 'ZERO_RESULTS') throw new UserError("We couldn't find that address. Please check it and try again.", 404);
-  if (data.status !== 'OK') throw new Error(`Google geocoding: ${data.status} ${data.error_message || ''}`);
-
-  const r = data.results[0];
-  const state = r.address_components.find((c) => c.types.includes('administrative_area_level_1'));
-  const wholeArea = r.types.some((t) => t === 'administrative_area_level_1' || t === 'country');
-  if (wholeArea || (state && state.short_name !== 'WY')) {
-    throw new UserError("We couldn't find that address in Wyoming. Please enter a Wyoming street address.", 404);
+async function esriToken(env, { renew = false } = {}) {
+  if (!env.ESRI_CLIENT_ID || !env.ESRI_CLIENT_SECRET) {
+    if (!env.ESRI_API_KEY) throw new Error('Set ESRI_CLIENT_ID and ESRI_CLIENT_SECRET, or ESRI_API_KEY');
+    return env.ESRI_API_KEY;
   }
-  const result = {
-    lat: r.geometry.location.lat,
-    lng: r.geometry.location.lng,
-    formattedAddress: r.formatted_address,
-    approximate:
-      !r.types.some((t) => PRECISE_TYPES.includes(t)) && !PRECISE_LOCATIONS.includes(r.geometry.location_type),
-    // Google couldn't match everything typed and picked its closest guess,
-    // which may be a same-named street in a different Wyoming town.
-    partialMatch: Boolean(r.partial_match),
-  };
-  ctx.waitUntil(
-    cache.put(cacheKey, new Response(JSON.stringify(result), { headers: { 'cache-control': 'max-age=2592000' } })),
-  );
-  return result;
+  const fresh = (t) => t && t.token && t.expires - Date.now() > RENEW_BEFORE_MS;
+  if (!renew) {
+    if (fresh(memoToken)) return memoToken.token;
+    const saved = await env.ROSTER.get(TOKEN_KV_KEY, 'json');
+    if (fresh(saved)) return (memoToken = saved).token;
+  }
+  const res = await fetch(ESRI_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: env.ESRI_CLIENT_ID,
+      client_secret: env.ESRI_CLIENT_SECRET,
+      grant_type: 'client_credentials',
+      expiration: '20160', // minutes: 2 weeks, the longest Esri allows
+      f: 'json',
+    }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.access_token) {
+    throw new Error(`Esri token: ${res.status} ${data?.error ? `${data.error.code} ${data.error.message}` : ''}`);
+  }
+  memoToken = { token: data.access_token, expires: Date.now() + (data.expires_in || 7200) * 1000 };
+  await env.ROSTER.put(TOKEN_KV_KEY, JSON.stringify(memoToken));
+  return memoToken.token;
 }
 
-// Google session tokens: URL-safe, up to 36 characters (the widget sends a UUID).
-const SESSION_RE = /^[A-Za-z0-9_-]{8,36}$/;
-const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,400}$/;
+async function esri(operation, params, env, retry = true) {
+  const token = await esriToken(env);
+  const url = new URL(`${ESRI_URL}/${operation}`);
+  for (const [k, v] of Object.entries({ f: 'json', ...params, token })) url.searchParams.set(k, v);
+  const res = await fetch(url);
+  const data = await res.json().catch(() => null);
+  const code = data?.error?.code;
+  // A rejected token (for example, after the client secret was regenerated):
+  // get a new one and try once more.
+  if ((code === 498 || code === 499) && retry && env.ESRI_CLIENT_ID) {
+    memoToken = null;
+    await esriToken(env, { renew: true });
+    return esri(operation, params, env, false);
+  }
+  if (!res.ok || !data || data.error) {
+    throw new Error(`Esri ${operation}: ${res.status} ${data?.error ? `${code} ${data.error.message}` : ''}`);
+  }
+  return data;
+}
+
+export function resetEsriToken() {
+  memoToken = null; // for tests
+}
+
+// The address typed into the box, or a suggestion the visitor picked (magicKey).
+async function geocode(address, magicKey, env) {
+  const data = await esri('findAddressCandidates', {
+    SingleLine: address,
+    ...(magicKey ? { magicKey } : {}),
+    sourceCountry: 'USA',
+    searchExtent: WY_EXTENT,
+    maxLocations: 1, // Esri bills per result returned
+    outFields: 'Addr_type,RegionAbbr,StAddr,City,Postal',
+  }, env);
+  const c = data.candidates?.[0];
+  if (!c) throw new UserError(NOT_FOUND, 404);
+  const a = c.attributes || {};
+  if (a.RegionAbbr && a.RegionAbbr !== 'WY') {
+    throw new UserError("We couldn't find that address in Wyoming. Please enter a Wyoming street address.", 404);
+  }
+  const precise = PRECISE_TYPES.includes(a.Addr_type);
+  return {
+    lat: c.location.y,
+    lng: c.location.x,
+    formattedAddress: a.StAddr && a.City ? `${a.StAddr}, ${a.City}, WY${a.Postal ? ' ' + a.Postal : ''}` : c.address,
+    approximate: !precise,
+    // Esri wasn't sure of the match (a typo, or a same-named street elsewhere).
+    partialMatch: precise && c.score < 90,
+  };
+}
+
+// A picked suggestion: Esri's magicKey plus the suggestion's text, which Esri
+// needs back together. Packed into one opaque id for the widget.
+function packPlace(magicKey, text) {
+  return btoa(unescape(encodeURIComponent(JSON.stringify([magicKey, text])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function unpackPlace(id) {
+  try {
+    const [magicKey, text] = JSON.parse(decodeURIComponent(escape(atob(id.replace(/-/g, '+').replace(/_/g, '/')))));
+    if (typeof magicKey === 'string' && typeof text === 'string' && magicKey && text.length <= 300) return { magicKey, text };
+  } catch {}
+  return null;
+}
+const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,1200}$/;
 
 async function limit(limiter, request) {
   if (!limiter) return;
@@ -108,83 +171,29 @@ async function limit(limiter, request) {
   if (!success) throw new UserError('Too many searches. Please wait a minute and try again.', 429);
 }
 
-// Address suggestions while the visitor types (Places Autocomplete, New).
-// Typing and then picking a suggestion is one Google "session": the
-// autocomplete requests aren't billed separately when the session ends with the
-// Place Details call in placeDetails() below, using the same session token.
+// Address suggestions while the visitor types.
 async function suggest(request, env) {
-  if (!env.GOOGLE_MAPS_API_KEY) throw new Error('GOOGLE_MAPS_API_KEY is not set');
-  const params = new URL(request.url).searchParams;
-  const q = (params.get('q') || '').trim();
-  const session = params.get('session') || '';
-  if (!SESSION_RE.test(session)) throw new UserError('Missing session.');
+  const q = (new URL(request.url).searchParams.get('q') || '').trim();
   if (q.length < 3 || q.length > 200 || outsideWyoming(q)) return { suggestions: [] };
   await limit(env.SUGGEST_LIMITER, request);
 
-  const res = await fetch(AUTOCOMPLETE_URL, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
-      'X-Goog-FieldMask': 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat',
-    },
-    body: JSON.stringify({
-      input: q,
-      sessionToken: session,
-      includedRegionCodes: ['us'],
-      // Wyoming is a rectangle; anything in the sliver of a neighbor state is dropped below.
-      locationRestriction: {
-        rectangle: {
-          low: { latitude: WY_BOUNDS.minLat, longitude: WY_BOUNDS.minLng },
-          high: { latitude: WY_BOUNDS.maxLat, longitude: WY_BOUNDS.maxLng },
-        },
-      },
-      includedPrimaryTypes: ['street_address', 'premise', 'subpremise'],
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(`Google autocomplete: ${res.status} ${data.error?.message || ''}`);
+  const data = await esri('suggest', {
+    text: q,
+    category: 'Address',
+    countryCode: 'USA',
+    searchExtent: WY_EXTENT, // Wyoming is a rectangle; the sliver of neighbor states is dropped below
+    maxSuggestions: 8,
+  }, env);
   return {
     suggestions: (data.suggestions || [])
-      .map((s) => s.placePrediction)
-      .filter((p) => p && p.placeId && /\bWY\b/.test(p.text?.text || ''))
+      .filter((s) => s.magicKey && !s.isCollection && /, WY, /.test(s.text || ''))
       .slice(0, 5)
-      .map((p) => ({
-        placeId: p.placeId,
-        text: p.text.text.replace(/,\s*USA$/, ''),
-        main: p.structuredFormat?.mainText?.text || p.text.text,
-        secondary: (p.structuredFormat?.secondaryText?.text || '').replace(/,\s*USA$/, ''),
-      })),
-  };
-}
-
-// The location of a picked suggestion. Ends the autocomplete session.
-async function placeDetails(placeId, session, env) {
-  if (!env.GOOGLE_MAPS_API_KEY) throw new Error('GOOGLE_MAPS_API_KEY is not set');
-  const url = new URL(PLACE_URL + encodeURIComponent(placeId));
-  if (session) url.searchParams.set('sessionToken', session);
-  const res = await fetch(url, {
-    headers: {
-      'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
-      // Essentials fields only, the cheapest Place Details tier.
-      'X-Goog-FieldMask': 'location,formattedAddress,types,addressComponents',
-    },
-  });
-  const p = await res.json();
-  if (res.status === 404 || (res.status === 400 && /place ?id/i.test(p.error?.message || ''))) {
-    throw new UserError("We couldn't find that address. Please check it and try again.", 404);
-  }
-  if (!res.ok) throw new Error(`Google place details: ${res.status} ${p.error?.message || ''}`);
-  const state = (p.addressComponents || []).find((c) => c.types?.includes('administrative_area_level_1'));
-  if (!p.location || (state && state.shortText !== 'WY')) {
-    throw new UserError("We couldn't find that address in Wyoming. Please enter a Wyoming street address.", 404);
-  }
-  return {
-    lat: p.location.latitude,
-    lng: p.location.longitude,
-    formattedAddress: p.formattedAddress || null,
-    approximate: !(p.types || []).some((t) => PRECISE_TYPES.includes(t)),
-    partialMatch: false,
+      .map((s) => {
+        // "200 W 24th St, Cheyenne, WY, 82001, USA"
+        const [street, ...rest] = s.text.replace(/,\s*USA$/, '').split(', ');
+        const secondary = rest.join(', ').replace(/, WY, (\d{5})$/, ', WY $1');
+        return { placeId: packPlace(s.magicKey, s.text), text: `${street}, ${secondary}`, main: street, secondary };
+      }),
   };
 }
 
@@ -194,10 +203,10 @@ function seat(roster, chamber, n) {
   return { district: n, ...(person || { name: null, party: null, photo: null, url: null, vacant: true }) };
 }
 
-async function lookup(request, env, ctx) {
+async function lookup(request, env) {
   const params = new URL(request.url).searchParams;
   let point;
-  // Coordinates typed into the box ("41.14, -104.82") skip Google entirely.
+  // Coordinates typed into the box ("41.14, -104.82") skip geocoding entirely.
   const typed = (params.get('address') || '').match(/^\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
   const lat = parseFloat(typed ? typed[1] : params.get('lat'));
   const lng = parseFloat(typed ? typed[2] : params.get('lng'));
@@ -206,10 +215,10 @@ async function lookup(request, env, ctx) {
     point = { lat, lng, formattedAddress: null, approximate: false, partialMatch: false };
   } else if (placeId) {
     // A suggestion the visitor picked.
-    if (!PLACE_ID_RE.test(placeId)) throw new UserError('Please enter your street address.');
-    const session = params.get('session');
+    const place = PLACE_ID_RE.test(placeId) && unpackPlace(placeId);
+    if (!place) throw new UserError('Please enter your street address.');
     await limit(env.LOOKUP_LIMITER, request);
-    point = await placeDetails(placeId, session && SESSION_RE.test(session) ? session : null, env);
+    point = await geocode(place.text, place.magicKey, env);
   } else {
     const address = (params.get('address') || '').trim();
     if (address.length < 4) throw new UserError('Please enter your street address.');
@@ -218,7 +227,7 @@ async function lookup(request, env, ctx) {
       throw new UserError('That address looks like it is outside Wyoming. This lookup only covers Wyoming legislators.');
     }
     await limit(env.LOOKUP_LIMITER, request);
-    point = await geocode(address, env, ctx);
+    point = await geocode(address, null, env);
   }
 
   const inWyoming =
@@ -260,7 +269,7 @@ export default {
     try {
       if (pathname === '/api/lookup' && request.method === 'GET') {
         if (!ok) throw new UserError('This site is not allowed to use the lookup.', 403);
-        return json(await lookup(request, env, ctx), 200, corsOrigin);
+        return json(await lookup(request, env), 200, corsOrigin);
       }
 
       if (pathname === '/api/suggest' && request.method === 'GET') {

@@ -12,7 +12,7 @@ shortcode.
 ```
  Any web page                       Cloudflare Worker (this repo)                    Outside services
 ┌───────────────────┐  address   ┌────────────────────────────────────┐  geocode  ┌──────────────────┐
-│ widget.js draws   │ ─────────▶ │ /api/lookup                        │ ────────▶ │ Google Geocoding │
+│ widget.js draws   │ ─────────▶ │ /api/lookup                        │ ────────▶ │ Esri geocoding   │
 │ the form + result │ ◀───────── │  • point-in-district (Census maps) │           └──────────────────┘
 └───────────────────┘  reps      │  • legislators from KV              │  daily    ┌──────────────────┐
                                  │ cron: refresh roster ──────────────┼─────────▶ │ api.wyoleg.gov   │
@@ -33,30 +33,30 @@ shortcode.
 - **Accurate boundaries.** Districts are the official US Census Bureau TIGER/Line 2024
   files (Wyoming's 2022 plan) at full detail, so addresses near a line land correctly.
 - **Careful with addresses.**
-  - Suggests matching Wyoming addresses as the visitor types (Google Places Autocomplete).
-  - Addresses that name another state or ZIP are turned away before Google is called.
+  - Suggests matching Wyoming addresses as the visitor types (Esri's World Geocoding Service).
+  - Addresses that name another state or ZIP are turned away before Esri is called.
   - Vague or partial matches are flagged to the visitor.
-  - The cleaned-up address Google matched is shown in the input box.
+  - The cleaned-up address Esri matched is shown in the input box.
 - **Fits the host site.**
   - The widget's button copies the style of the site's own buttons (the WordPress
     button block and common page builders).
   - Its Shadow DOM keeps theme CSS from breaking it.
   - It fills its container with no outer margin.
-- **Protects your Google key.**
+- **Protects your Esri key.**
   - The key stays in the Worker.
   - Only domains you list can use the lookup.
   - Each visitor is limited to 20 searches and 120 suggestion requests a minute.
-  - Suggestions keep Google requests down: they start only after a house number
+  - Suggestions keep Esri requests down: they start only after a house number
     and 3 letters of the street, wait for a pause in typing, and narrow the list
-    already showing instead of asking again while it still fits. A search
-    typically uses 1–4 autocomplete requests plus one Place Details request.
-  - Coordinates and device-location lookups never call Google.
+    already showing instead of asking again while it still fits. Each search
+    uses one geocode (Esri bills per result, and only one is requested).
+  - Coordinates and device-location lookups never call Esri.
+  - Geocodes are never stored, so Esri's free non-stored tier applies.
 
 ## Deploy your own
 
-You need Node.js 20+, a Cloudflare account (the free Workers plan works), and a Google
-Cloud API key with the **Geocoding API** and **Places API (New)** enabled. Places
-powers the address suggestions; without it, typed searches still work.
+You need Node.js 20+, a Cloudflare account (the free Workers plan works), and an
+ArcGIS Location Platform account (the free tier includes 20,000 geocodes a month).
 
 1. **Install:** `npm install`
 2. **Log in to Cloudflare:** `npx wrangler login`
@@ -65,9 +65,12 @@ powers the address suggestions; without it, typed searches still work.
 4. **Choose an address.** In `wrangler.toml`, either change `routes` to a hostname on a
    domain in your Cloudflare account (for example `legislators.example.org`) or delete
    that line to use only the `*.workers.dev` address.
-5. **Add the Google key:** `npx wrangler secret put GOOGLE_MAPS_API_KEY`. In Google
-   Cloud, restrict the key to those two APIs and set daily quota caps. It's used from
-   a server, so a website restriction won't work.
+5. **Connect Esri.** In ArcGIS Location Platform, create **OAuth credentials** for app
+   authentication with only the Geocoding privilege (not stored geocoding). Then run
+   `npx wrangler secret put ESRI_CLIENT_ID` and `npx wrangler secret put ESRI_CLIENT_SECRET`.
+   The Worker gets its own 2-week access tokens and renews them, so nothing expires by
+   hand. (An `ESRI_API_KEY` works instead, but Esri caps API keys at one year.) Leave
+   pay-as-you-go off to stop at the free tier instead of being billed.
 6. **Deploy:** `npm run deploy`
 7. **Set your deployment's settings** as secrets. They stay out of the repo, and deploys
    never change them:
@@ -155,18 +158,15 @@ on the widget.
   run `curl -X POST -H "Authorization: Bearer <token>" https://your-worker-address/api/refresh`.
 - **Pin a year:** set `ROSTER_YEAR` in `wrangler.toml` (for example `"2027"`) and deploy.
   `"auto"` follows the calendar described above.
-- **Custom domain caching:** on a custom domain, repeat searches for the same address are
-  cached for up to 30 days, which saves Google calls. Cloudflare doesn't cache on
-  `*.workers.dev`.
 
 ### API
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/lookup?address=...` | Geocode an address and return its House and Senate legislators |
-| `GET /api/lookup?lat=..&lng=..` | Same, for coordinates (no Google call) |
-| `GET /api/suggest?q=...&session=...` | Wyoming address suggestions while typing (Places Autocomplete) |
-| `GET /api/lookup?placeId=...&session=...` | Look up a picked suggestion (Place Details; ends the session) |
+| `GET /api/lookup?lat=..&lng=..` | Same, for coordinates (no Esri call) |
+| `GET /api/suggest?q=...` | Wyoming address suggestions while typing |
+| `GET /api/lookup?placeId=...` | Look up a picked suggestion (`placeId` from `/api/suggest`) |
 | `GET /api/roster` | The saved legislator list |
 | `GET /api/info` | Deployment details for the demo page (`contactEmail`) |
 | `POST /api/refresh` | Refresh the roster now (needs `REFRESH_TOKEN`) |
@@ -175,8 +175,9 @@ on the widget.
 
 - `npm test` covers district matching, the roster rules (mid-term replacements, missing
   photos, the January switch, rejecting bad data), address screening, allowed domains, and
-  the lookup API, with Google faked.
-- `npm run dev` runs the Worker at http://localhost:8787. Put `GOOGLE_MAPS_API_KEY=...` in
+  the lookup API, with Esri faked.
+- `npm run dev` runs the Worker at http://localhost:8787. Put `ESRI_CLIENT_ID=...` and
+  `ESRI_CLIENT_SECRET=...` (or `ESRI_API_KEY=...`) in
   a `.dev.vars` file to try real addresses. Without a key, coordinates still work, such as
   `/api/lookup?lat=41.14&lng=-104.82`.
 - `npm run build:districts` rebuilds `public/data/districts.json` from the Census Bureau.
@@ -197,5 +198,5 @@ on the widget.
 
 Legislator names, photos and profile links come from the Wyoming Legislature
 (wyoleg.gov). District boundaries come from the US Census Bureau. Typed addresses are sent
-to Google's Geocoding and Places APIs. The Worker doesn't store addresses or device locations; it
-only caches geocoding results, on custom domains.
+to Esri's World Geocoding Service. The Worker doesn't store addresses, geocoding results or
+device locations.

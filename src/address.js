@@ -1,6 +1,6 @@
 // Spots addresses that are clearly outside Wyoming from what the visitor typed,
-// before spending a Google call (and before Google "helpfully" matches a
-// same-named street somewhere in Wyoming).
+// before spending a geocoding call (and before the geocoder "helpfully" matches
+// a same-named street somewhere in Wyoming).
 //
 // Deliberately cautious: it only rejects when the state or ZIP is in the usual
 // place at the end of the address, so a Wyoming address like

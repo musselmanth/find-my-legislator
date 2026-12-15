@@ -28,7 +28,7 @@ crons = ["5 7 * * *"]
 binding = "ROSTER"
 id = "848770762e254ac38447bf9594eed54d"
 
-# Per-visitor limit on address searches, to protect the Google API quota.
+# Per-visitor limit on address searches, to protect the Esri geocoding quota.
 [[ratelimits]]
 name = "LOOKUP_LIMITER"
 namespace_id = "1001"
@@ -48,7 +48,10 @@ ROSTER_YEAR = "auto"
 
 # Per-deployment settings are stored as secrets, so they stay out of this file
 # and deploys never change them. Set each with `npx wrangler secret put NAME`:
-#   GOOGLE_MAPS_API_KEY  Google key with the Geocoding API and Places API (New) enabled
+#   ESRI_CLIENT_ID       ArcGIS Location Platform OAuth credentials (app authentication)
+#   ESRI_CLIENT_SECRET   with the Geocoding privilege (non-stored). The Worker gets and
+#                        renews its own access tokens, kept in the ROSTER namespace.
+#   ESRI_API_KEY         Alternative to the two above; Esri caps API keys at one year.
 #   ALLOWED_DOMAINS      Websites allowed to use the lookup, comma-separated,
 #                        e.g. "example.org, example.com". Each also covers www.
 #                        and other subdomains. Re-enter the full list to change it.

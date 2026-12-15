@@ -86,8 +86,8 @@
     '.opt{padding:.45em .75em;cursor:pointer;line-height:1.3}' +
     '.opt[aria-selected=true],.opt:hover{background:#eef2f6}' +
     '.opt b{font-weight:600}.opt span{display:block;font-size:.85em;color:#555}' +
-    // Google's required attribution for its suggestions: plain "Google Maps" text.
-    '.gmp{padding:.3em .75em 0;text-align:right;font-family:Roboto,Arial,sans-serif;font-size:12px;font-weight:400;color:#5e5e5e;white-space:nowrap}' +
+    // Attribution for the suggestions' source.
+    '.attr{padding:.3em .75em 0;text-align:right;font-size:12px;font-weight:400;color:#5e5e5e;white-space:nowrap}' +
     '.locate-row{flex-basis:100%}' +
     'button.locate{display:inline-flex;align-items:center;gap:.35em;padding:.15em 0;background:none;border:0;border-radius:0;color:var(--accent);' +
     'font-family:inherit;font-size:.9em;font-weight:600;text-transform:none;letter-spacing:normal;text-decoration:underline;text-underline-offset:2px}' +
@@ -521,7 +521,7 @@
         }
       } else {
         if (data.address) {
-          // Show the address we actually used, cleaned up by Google, in the box itself.
+          // Show the address we actually used, cleaned up, in the box itself.
           input.value = data.address.replace(/,\s*USA$/, '');
           syncClear();
           // Screen readers don't notice the box changing, so say it in the announcement.
@@ -586,20 +586,13 @@
     });
 
     // ---- Address suggestions ----------------------------------------------
-    // Typing and then picking a suggestion is one Google "session", identified
-    // by a random token; picking one ends it, and the next search starts a new one.
-    function newSession() {
-      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-      return 'x'.repeat(32).replace(/x/g, function () { return ((Math.random() * 16) | 0).toString(16); });
-    }
-    var session = newSession();
     var items = [];
     var active = -1;
     var timer = null;
     var seq = 0; // ignore replies to anything but the latest keystroke
     var seen = {}; // suggestions already fetched, so backspacing doesn't re-request
     var suggestBroken = false;
-    var lastResults = []; // the latest suggestions from Google, narrowed as they keep typing
+    var lastResults = []; // the latest suggestions fetched, narrowed as they keep typing
 
     function closeList() {
       list.hidden = true;
@@ -633,7 +626,7 @@
         li.addEventListener('click', function () { choose(i); });
         list.appendChild(li);
       });
-      list.appendChild(el('li', { class: 'gmp', role: 'presentation' }, [el('span', { translate: 'no', text: 'Google Maps' })]));
+      list.appendChild(el('li', { class: 'attr', role: 'presentation' }, [el('span', { translate: 'no', text: 'Powered by Esri' })]));
       list.hidden = false;
       active = -1;
       input.setAttribute('aria-expanded', 'true');
@@ -645,13 +638,11 @@
       input.value = s.text;
       syncClear();
       closeList();
-      var token = session;
-      session = newSession();
       seen = {};
       lastResults = [];
       preconnectPhotos();
       setBusy('address');
-      lookup('placeId=' + encodeURIComponent(s.placeId) + '&session=' + encodeURIComponent(token), null);
+      lookup('placeId=' + encodeURIComponent(s.placeId), null);
     }
 
     // Abbreviations either side may use ("Rd" vs "Road"), compared spelled out.
@@ -685,7 +676,7 @@
     function fetchSuggestions(q) {
       if (seen[q]) return showList((lastResults = seen[q]));
       var mine = ++seq;
-      fetch(API_BASE + '/api/suggest?q=' + encodeURIComponent(q) + '&session=' + encodeURIComponent(session))
+      fetch(API_BASE + '/api/suggest?q=' + encodeURIComponent(q))
         .then(function (res) {
           if (res.status === 403 || res.status >= 500) suggestBroken = true; // stop asking; typing still works
           return res.ok ? res.json() : null;
@@ -703,7 +694,7 @@
       input.addEventListener('input', function () {
         clearTimeout(timer);
         var q = input.value.trim();
-        // Google bills most keystrokes, so only ask once it looks like a street
+        // Keep requests down: only ask once it looks like a street
         // address (a house number, then at least 3 letters of the street) and
         // the visitor pauses typing.
         if (suggestBroken || !looksLikeAddress(q)) {
@@ -711,7 +702,7 @@
           return closeList();
         }
         // Still typing one of the addresses already suggested: narrow the list
-        // instead of asking Google again.
+        // instead of asking again.
         var narrowed = stillMatching(q);
         if (narrowed.length) {
           seq++;
@@ -742,7 +733,6 @@
       clearTimeout(timer);
       seq++;
       closeList();
-      session = newSession(); // a typed search ends this round of suggestions
       lastResults = [];
       var address = input.value.trim();
       if (!address) return;
